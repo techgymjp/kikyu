@@ -1,0 +1,202 @@
+// 20言語の文言。{d} は距離、{n} は番号。
+const KEYS = ['name', 'sub', 'start', 'loading', 'how', 'close', 'language', 'sound',
+  'howWind', 'holdTouch', 'holdPc', 'howBurn', 'howLand', 'howAgain',
+  'watch', 'hold', 'flowR', 'flowL', 'toTarget', 'wind',
+  'bull', 'gold', 'silver', 'ok', 'miss', 'fromCenter', 'again', 'next', 'share', 'copied', 'home', 'post', 'postMiss'];
+
+const T = {
+  ja: ['日本語', '熱気球', '', 'はじめる', '読み込み中', '遊び方', '閉じる', '言語', '音',
+    '左右には動かせません。風の向きは高さで違います。ほかの気球の流れを見て、乗る風を選びます。',
+    '画面を押し続ける', 'スペースキーかマウスのボタンを押し続ける',
+    'バーナーを焚きます。約1.5秒遅れて上がり始め、離すとゆっくり下がります。',
+    '白い×印に着陸します。中心に近いほど良い結果です。', '同じ風で何度でもやり直せます。',
+    'ほかの気球の流れを見よう', '押し続けて上昇', 'この高さは右へ流れる', 'この高さは左へ流れる', '的まで {d}', '風 {n}',
+    'ど真ん中', '金', '銀', '着陸成功', '的から外れた', '中心まで', '同じ風でもう1回', '次の風へ', 'シェア', 'コピーしました', 'タイトルへ',
+    '熱気球で、的の中心まで{d}に着陸！', '熱気球で風に流された！ 的の中心まで{d}'],
+  en: ['English', 'Hot Air Balloon', 'Ride the Wind', 'Start', 'Loading', 'How to play', 'Close', 'Language', 'Sound',
+    'You cannot steer. The wind blows a different way at each height. Watch how the other balloons drift and choose your wind.',
+    'Hold the screen', 'Hold the space bar or mouse button',
+    'Fires the burner. You start to rise about 1.5 seconds later. Let go and you slowly sink.',
+    'Land on the white X. The closer to the center, the better.', 'Retry the same wind as often as you like.',
+    'Watch how the other balloons drift', 'Hold to rise', 'Drifts right at this height', 'Drifts left at this height', '{d} to target', 'Wind {n}',
+    'Bullseye', 'Gold', 'Silver', 'Safe landing', 'Off target', 'From the center', 'Same wind again', 'Next wind', 'Share', 'Copied', 'Title',
+    'I landed my hot air balloon {d} from the center!', 'The wind carried my hot air balloon {d} off target!'],
+  es: ['Español', 'Globo Aerostático', 'Cabalga el viento', 'Empezar', 'Cargando', 'Cómo jugar', 'Cerrar', 'Idioma', 'Sonido',
+    'No puedes girar. El viento sopla en una dirección distinta a cada altura. Mira cómo se mueven los otros globos y elige tu viento.',
+    'Mantén pulsada la pantalla', 'Mantén pulsada la barra espaciadora o el botón del ratón',
+    'Enciende el quemador. Empiezas a subir 1,5 segundos después, más o menos. Si sueltas, bajas despacio.',
+    'Aterriza en la X blanca. Cuanto más cerca del centro, mejor.', 'Repite con el mismo viento cuantas veces quieras.',
+    'Mira cómo se mueven los otros globos', 'Mantén pulsado para subir', 'A esta altura va a la derecha', 'A esta altura va a la izquierda', 'Objetivo a {d}', 'Viento {n}',
+    'En el centro', 'Oro', 'Plata', 'Buen aterrizaje', 'Fuera del objetivo', 'Distancia al centro', 'Repetir este viento', 'Siguiente viento', 'Compartir', 'Copiado', 'Inicio',
+    '¡Aterricé mi globo aerostático a {d} del centro!', '¡El viento se llevó mi globo a {d} del centro!'],
+  pt: ['Português', 'Balão de Ar Quente', 'Siga o vento', 'Começar', 'Carregando', 'Como jogar', 'Fechar', 'Idioma', 'Som',
+    'Não dá para virar. O vento sopra para um lado diferente em cada altura. Veja para onde vão os outros balões e escolha o seu vento.',
+    'Mantenha o dedo na tela', 'Segure a barra de espaço ou o botão do mouse',
+    'Acende o maçarico. Você começa a subir cerca de 1,5 segundo depois. Ao soltar, desce devagar.',
+    'Pouse no X branco. Quanto mais perto do centro, melhor.', 'Repita com o mesmo vento quantas vezes quiser.',
+    'Veja para onde vão os outros balões', 'Segure para subir', 'Nesta altura, vai para a direita', 'Nesta altura, vai para a esquerda', 'Alvo a {d}', 'Vento {n}',
+    'Bem no centro', 'Ouro', 'Prata', 'Pouso feito', 'Fora do alvo', 'Distância do centro', 'Repetir este vento', 'Próximo vento', 'Compartilhar', 'Copiado', 'Início',
+    'Pousei meu balão de ar quente a {d} do centro!', 'O vento levou meu balão para {d} do centro!'],
+  de: ['Deutsch', 'Heißluftballon', 'Wind & Landung', 'Starten', 'Lädt', 'So wird gespielt', 'Schließen', 'Sprache', 'Ton',
+    'Du kannst nicht lenken. In jeder Höhe weht der Wind anders. Beobachte die anderen Ballons und wähle deinen Wind.',
+    'Bildschirm gedrückt halten', 'Leertaste oder Maustaste gedrückt halten',
+    'Zündet den Brenner. Nach etwa 1,5 Sekunden steigst du. Lässt du los, sinkst du langsam.',
+    'Lande auf dem weißen X. Je näher an der Mitte, desto besser.', 'Du kannst denselben Wind beliebig oft wiederholen.',
+    'Beobachte die anderen Ballons', 'Halten zum Steigen', 'In dieser Höhe geht es nach rechts', 'In dieser Höhe geht es nach links', 'Noch {d} zum Ziel', 'Wind {n}',
+    'Volltreffer', 'Gold', 'Silber', 'Gut gelandet', 'Ziel verfehlt', 'Abstand zur Mitte', 'Gleicher Wind nochmal', 'Nächster Wind', 'Teilen', 'Kopiert', 'Startseite',
+    'Ich bin mit dem Heißluftballon {d} neben der Mitte gelandet!', 'Der Wind hat meinen Heißluftballon {d} vom Ziel weggetragen!'],
+  fr: ['Français', 'Montgolfière', 'Au gré du vent', 'Commencer', 'Chargement', 'Comment jouer', 'Fermer', 'Langue', 'Son',
+    'Impossible de tourner. Le vent change de direction selon la hauteur. Observez les autres ballons et choisissez votre vent.',
+    'Maintenez le doigt sur l’écran', 'Maintenez la barre d’espace ou le bouton de la souris',
+    'Allume le brûleur. Vous montez environ 1,5 seconde plus tard. Relâchez pour descendre doucement.',
+    'Posez-vous sur le X blanc. Plus vous êtes près du centre, mieux c’est.', 'Rejouez le même vent autant de fois que vous voulez.',
+    'Observez les autres ballons', 'Maintenez pour monter', 'À cette hauteur, on va à droite', 'À cette hauteur, on va à gauche', 'Cible à {d}', 'Vent {n}',
+    'En plein centre', 'Or', 'Argent', 'Atterrissage réussi', 'À côté de la cible', 'Distance du centre', 'Rejouer ce vent', 'Vent suivant', 'Partager', 'Copié', 'Accueil',
+    'J’ai posé ma montgolfière à {d} du centre !', 'Le vent a emporté ma montgolfière à {d} du centre !'],
+  it: ['Italiano', 'Mongolfiera', 'Cavalca il vento', 'Inizia', 'Caricamento', 'Come si gioca', 'Chiudi', 'Lingua', 'Audio',
+    'Non puoi sterzare. A ogni altezza il vento soffia in modo diverso. Guarda come si muovono le altre mongolfiere e scegli il tuo vento.',
+    'Tieni premuto lo schermo', 'Tieni premuta la barra spaziatrice o il tasto del mouse',
+    'Accende il bruciatore. Inizi a salire dopo circa 1,5 secondi. Se lasci, scendi piano.',
+    'Atterra sulla X bianca. Più sei vicino al centro, meglio è.', 'Puoi riprovare lo stesso vento quante volte vuoi.',
+    'Guarda come si muovono le altre mongolfiere', 'Tieni premuto per salire', 'A questa altezza si va a destra', 'A questa altezza si va a sinistra', 'Bersaglio a {d}', 'Vento {n}',
+    'Centro perfetto', 'Oro', 'Argento', 'Atterraggio riuscito', 'Fuori bersaglio', 'Distanza dal centro', 'Riprova questo vento', 'Prossimo vento', 'Condividi', 'Copiato', 'Inizio',
+    'Sono atterrato in mongolfiera a {d} dal centro!', 'Il vento ha portato la mia mongolfiera a {d} dal centro!'],
+  ko: ['한국어', '열기구', '바람을 읽는 착륙', '시작', '불러오는 중', '게임 방법', '닫기', '언어', '소리',
+    '좌우로는 움직일 수 없습니다. 바람의 방향은 높이마다 다릅니다. 다른 열기구가 흘러가는 모습을 보고 탈 바람을 고르세요.',
+    '화면을 길게 누르기', '스페이스바나 마우스 버튼을 길게 누르기',
+    '버너를 켭니다. 약 1.5초 뒤에 올라가기 시작하고, 손을 떼면 천천히 내려갑니다.',
+    '흰색 X 표시에 착륙하세요. 중심에 가까울수록 좋습니다.', '같은 바람으로 몇 번이든 다시 할 수 있습니다.',
+    '다른 열기구의 흐름을 보세요', '길게 눌러 상승', '이 높이는 오른쪽으로 흐릅니다', '이 높이는 왼쪽으로 흐릅니다', '목표까지 {d}', '바람 {n}',
+    '정중앙', '금', '은', '착륙 성공', '목표를 벗어남', '중심까지', '같은 바람으로 다시', '다음 바람', '공유', '복사했습니다', '처음으로',
+    '열기구로 목표 중심에서 {d} 거리에 착륙!', '열기구가 바람에 밀려 중심에서 {d} 벗어났어요!'],
+  'zh-Hant': ['繁體中文', '熱氣球', '乘風降落', '開始', '載入中', '玩法', '關閉', '語言', '聲音',
+    '無法左右移動。不同高度的風向不同。觀察其他熱氣球的飄動，選擇要乘的風。',
+    '按住螢幕', '按住空白鍵或滑鼠按鍵',
+    '點燃燃燒器。約1.5秒後開始上升，放開後會慢慢下降。',
+    '降落在白色的 X 上。越接近中心越好。', '同樣的風可以重玩任意次。',
+    '觀察其他熱氣球的飄動', '按住即可上升', '這個高度往右飄', '這個高度往左飄', '距離目標 {d}', '風 {n}',
+    '正中紅心', '金', '銀', '降落成功', '偏離目標', '距離中心', '同樣的風再來一次', '下一種風', '分享', '已複製', '回到標題',
+    '我的熱氣球降落在距離中心 {d} 的地方！', '我的熱氣球被風吹到距離中心 {d} 的地方！'],
+  id: ['Bahasa Indonesia', 'Balon Udara', 'Ikuti Arah Angin', 'Mulai', 'Memuat', 'Cara bermain', 'Tutup', 'Bahasa', 'Suara',
+    'Balon tidak bisa dibelokkan. Arah angin berbeda di setiap ketinggian. Perhatikan gerak balon lain, lalu pilih anginmu.',
+    'Tekan dan tahan layar', 'Tahan tombol spasi atau tombol mouse',
+    'Menyalakan pembakar. Balon mulai naik sekitar 1,5 detik kemudian. Lepaskan untuk turun perlahan.',
+    'Mendaratlah di tanda X putih. Makin dekat ke tengah, makin bagus.', 'Angin yang sama bisa diulang sesukamu.',
+    'Perhatikan gerak balon lain', 'Tahan untuk naik', 'Di ketinggian ini ke kanan', 'Di ketinggian ini ke kiri', 'Sasaran {d} lagi', 'Angin {n}',
+    'Tepat di tengah', 'Emas', 'Perak', 'Berhasil mendarat', 'Meleset dari sasaran', 'Jarak dari tengah', 'Ulangi angin ini', 'Angin berikutnya', 'Bagikan', 'Disalin', 'Halaman awal',
+    'Balon udaraku mendarat {d} dari titik tengah!', 'Balon udaraku terbawa angin sampai {d} dari titik tengah!'],
+  ru: ['Русский', 'Воздушный шар', 'Лови ветер', 'Начать', 'Загрузка', 'Как играть', 'Закрыть', 'Язык', 'Звук',
+    'Поворачивать нельзя. На каждой высоте ветер дует по-своему. Следите за другими шарами и выбирайте свой ветер.',
+    'Удерживайте палец на экране', 'Удерживайте пробел или кнопку мыши',
+    'Включает горелку. Шар начнёт подниматься примерно через 1,5 секунды. Отпустите, и он медленно опустится.',
+    'Приземлитесь на белый X. Чем ближе к центру, тем лучше.', 'Один и тот же ветер можно проходить сколько угодно раз.',
+    'Следите за другими шарами', 'Удерживайте, чтобы подняться', 'На этой высоте несёт вправо', 'На этой высоте несёт влево', 'До цели {d}', 'Ветер {n}',
+    'Точно в центр', 'Золото', 'Серебро', 'Удачная посадка', 'Мимо цели', 'До центра', 'Тот же ветер ещё раз', 'Следующий ветер', 'Поделиться', 'Скопировано', 'В начало',
+    'Мой воздушный шар сел в {d} от центра!', 'Ветер унёс мой воздушный шар на {d} от центра!'],
+  vi: ['Tiếng Việt', 'Khinh Khí Cầu', 'Đọc hướng gió', 'Bắt đầu', 'Đang tải', 'Cách chơi', 'Đóng', 'Ngôn ngữ', 'Âm thanh',
+    'Bạn không thể rẽ trái hay phải. Mỗi độ cao có hướng gió khác nhau. Hãy nhìn các khinh khí cầu khác trôi để chọn luồng gió.',
+    'Nhấn giữ màn hình', 'Nhấn giữ phím cách hoặc nút chuột',
+    'Đốt lửa. Khoảng 1,5 giây sau khinh khí cầu mới bay lên. Thả ra thì hạ xuống từ từ.',
+    'Hạ cánh xuống dấu X trắng. Càng gần tâm càng tốt.', 'Có thể chơi lại cùng luồng gió bao nhiêu lần cũng được.',
+    'Hãy nhìn các khinh khí cầu khác trôi', 'Nhấn giữ để bay lên', 'Độ cao này trôi sang phải', 'Độ cao này trôi sang trái', 'Còn {d} đến đích', 'Gió {n}',
+    'Trúng ngay tâm', 'Vàng', 'Bạc', 'Hạ cánh thành công', 'Lệch khỏi đích', 'Cách tâm', 'Chơi lại gió này', 'Gió tiếp theo', 'Chia sẻ', 'Đã sao chép', 'Màn hình đầu',
+    'Khinh khí cầu của tôi hạ cánh cách tâm {d}!', 'Gió cuốn khinh khí cầu của tôi cách tâm {d}!'],
+  tr: ['Türkçe', 'Sıcak Hava Balonu', 'Rüzgârı oku', 'Başla', 'Yükleniyor', 'Nasıl oynanır', 'Kapat', 'Dil', 'Ses',
+    'Sağa sola dönemezsin. Rüzgâr her yükseklikte farklı yöne eser. Diğer balonların nereye gittiğine bak ve rüzgârını seç.',
+    'Ekrana basılı tut', 'Boşluk tuşunu veya fare düğmesini basılı tut',
+    'Brülörü yakar. Yaklaşık 1,5 saniye sonra yükselmeye başlarsın. Bırakınca yavaşça alçalırsın.',
+    'Beyaz X işaretine in. Merkeze ne kadar yakınsan o kadar iyi.', 'Aynı rüzgârı istediğin kadar tekrar oynayabilirsin.',
+    'Diğer balonların nereye gittiğine bak', 'Yükselmek için basılı tut', 'Bu yükseklik sağa götürür', 'Bu yükseklik sola götürür', 'Hedefe {d}', 'Rüzgâr {n}',
+    'Tam isabet', 'Altın', 'Gümüş', 'Başarılı iniş', 'Hedefin dışında', 'Merkeze uzaklık', 'Aynı rüzgârla tekrar', 'Sonraki rüzgâr', 'Paylaş', 'Kopyalandı', 'Ana ekran',
+    'Balonumu merkeze {d} uzaklıkta indirdim!', 'Rüzgâr balonumu merkezden {d} uzağa sürükledi!'],
+  th: ['ไทย', 'บอลลูนลมร้อน', 'ล่องไปตามลม', 'เริ่ม', 'กำลังโหลด', 'วิธีเล่น', 'ปิด', 'ภาษา', 'เสียง',
+    'บังคับซ้ายขวาไม่ได้ ลมแต่ละความสูงพัดไปคนละทาง ดูว่าบอลลูนลูกอื่นลอยไปทางไหน แล้วเลือกลมที่จะไป',
+    'แตะหน้าจอค้างไว้', 'กดสเปซบาร์หรือปุ่มเมาส์ค้างไว้',
+    'จุดไฟหัวเผา บอลลูนจะเริ่มลอยขึ้นหลังจากนั้นราว 1.5 วินาที เมื่อปล่อยจะค่อย ๆ ลง',
+    'ลงจอดที่เครื่องหมาย X สีขาว ยิ่งใกล้ตรงกลางยิ่งดี', 'เล่นซ้ำกับลมเดิมได้ไม่จำกัด',
+    'ดูว่าบอลลูนลูกอื่นลอยไปทางไหน', 'กดค้างเพื่อลอยขึ้น', 'ความสูงนี้ลอยไปทางขวา', 'ความสูงนี้ลอยไปทางซ้าย', 'อีก {d} ถึงเป้า', 'ลม {n}',
+    'ตรงกลางพอดี', 'ทอง', 'เงิน', 'ลงจอดสำเร็จ', 'พลาดเป้า', 'ห่างจากตรงกลาง', 'ลมเดิมอีกครั้ง', 'ลมถัดไป', 'แชร์', 'คัดลอกแล้ว', 'หน้าแรก',
+    'ฉันนำบอลลูนลงจอดห่างจากตรงกลางแค่ {d}!', 'ลมพัดบอลลูนของฉันไปห่างจากตรงกลาง {d}!'],
+  ar: ['العربية', 'منطاد الهواء الساخن', 'اركب الريح', 'ابدأ', 'جارٍ التحميل', 'طريقة اللعب', 'إغلاق', 'اللغة', 'الصوت',
+    'لا يمكنك التوجيه يمينًا أو يسارًا. يختلف اتجاه الريح حسب الارتفاع. راقب حركة المناطيد الأخرى واختر ريحك.',
+    'اضغط على الشاشة مطولًا', 'اضغط مطولًا على مفتاح المسافة أو زر الفأرة',
+    'يشعل الموقد. يبدأ المنطاد بالصعود بعد نحو 1.5 ثانية، وعند الإفلات يهبط ببطء.',
+    'اهبط على علامة X البيضاء. كلما اقتربت من المركز كان أفضل.', 'يمكنك إعادة المحاولة بالريح نفسها كما تشاء.',
+    'راقب حركة المناطيد الأخرى', 'اضغط مطولًا للصعود', 'الريح هنا نحو اليمين', 'الريح هنا نحو اليسار', 'المسافة إلى الهدف {d}', 'الريح {n}',
+    'في المركز تمامًا', 'ذهبية', 'فضية', 'هبوط ناجح', 'خارج الهدف', 'المسافة عن المركز', 'الريح نفسها مجددًا', 'الريح التالية', 'مشاركة', 'تم النسخ', 'البداية',
+    'هبطت بمنطادي على بعد {d} من المركز!', 'حملت الريح منطادي إلى مسافة {d} من المركز!'],
+  hi: ['हिन्दी', 'गर्म हवा का गुब्बारा', 'हवा के संग उड़ान', 'शुरू करें', 'लोड हो रहा है', 'कैसे खेलें', 'बंद करें', 'भाषा', 'आवाज़',
+    'आप दाएँ-बाएँ नहीं मोड़ सकते। हर ऊँचाई पर हवा की दिशा अलग है। दूसरे गुब्बारों का बहाव देखकर अपनी हवा चुनें।',
+    'स्क्रीन दबाए रखें', 'स्पेस बार या माउस का बटन दबाए रखें',
+    'बर्नर जलता है। लगभग 1.5 सेकंड बाद गुब्बारा उठने लगता है। छोड़ने पर धीरे-धीरे नीचे आता है।',
+    'सफ़ेद X पर उतरें। केंद्र के जितना पास, उतना अच्छा।', 'उसी हवा में जितनी बार चाहें दोबारा खेलें।',
+    'दूसरे गुब्बारों का बहाव देखें', 'ऊपर जाने के लिए दबाए रखें', 'इस ऊँचाई पर बहाव दाईं ओर है', 'इस ऊँचाई पर बहाव बाईं ओर है', 'लक्ष्य {d} दूर', 'हवा {n}',
+    'बिल्कुल बीच में', 'स्वर्ण', 'रजत', 'सफल लैंडिंग', 'लक्ष्य से बाहर', 'केंद्र से दूरी', 'वही हवा फिर से', 'अगली हवा', 'शेयर करें', 'कॉपी हो गया', 'मुख्य स्क्रीन',
+    'मेरा गुब्बारा केंद्र से सिर्फ़ {d} दूर उतरा!', 'हवा मेरे गुब्बारे को केंद्र से {d} दूर ले गई!'],
+  bn: ['বাংলা', 'উষ্ণ বায়ুর বেলুন', 'বাতাসে ভেসে চলো', 'শুরু', 'লোড হচ্ছে', 'কীভাবে খেলবেন', 'বন্ধ করুন', 'ভাষা', 'শব্দ',
+    'ডানে-বাঁয়ে ঘোরানো যায় না। একেক উচ্চতায় বাতাস একেক দিকে বয়। অন্য বেলুনগুলোর ভেসে চলা দেখে আপনার বাতাস বেছে নিন।',
+    'স্ক্রিন চেপে ধরে রাখুন', 'স্পেস বার বা মাউসের বোতাম চেপে ধরে রাখুন',
+    'বার্নার জ্বলে। প্রায় ১.৫ সেকেন্ড পরে বেলুন উঠতে শুরু করে। ছেড়ে দিলে ধীরে নামে।',
+    'সাদা X চিহ্নে নামুন। কেন্দ্রের যত কাছে, তত ভালো।', 'একই বাতাসে যতবার খুশি আবার খেলুন।',
+    'অন্য বেলুনগুলোর ভেসে চলা দেখুন', 'উঠতে চেপে ধরে রাখুন', 'এই উচ্চতায় ডানে ভাসে', 'এই উচ্চতায় বাঁয়ে ভাসে', 'লক্ষ্য {d} দূরে', 'বাতাস {n}',
+    'একদম মাঝখানে', 'সোনা', 'রুপা', 'সফল অবতরণ', 'লক্ষ্যের বাইরে', 'কেন্দ্র থেকে দূরত্ব', 'একই বাতাসে আবার', 'পরের বাতাস', 'শেয়ার করুন', 'কপি হয়েছে', 'শুরুর পাতা',
+    'আমার বেলুন কেন্দ্র থেকে মাত্র {d} দূরে নেমেছে!', 'বাতাস আমার বেলুনকে কেন্দ্র থেকে {d} দূরে নিয়ে গেছে!'],
+  ur: ['اردو', 'گرم ہوا کا غبارہ', 'ہوا کے سنگ اڑان', 'شروع کریں', 'لوڈ ہو رہا ہے', 'کھیلنے کا طریقہ', 'بند کریں', 'زبان', 'آواز',
+    'آپ دائیں بائیں نہیں مڑ سکتے۔ ہر اونچائی پر ہوا کا رخ مختلف ہے۔ دوسرے غباروں کا بہاؤ دیکھ کر اپنی ہوا چنیں۔',
+    'اسکرین دبائے رکھیں', 'اسپیس بار یا ماؤس کا بٹن دبائے رکھیں',
+    'برنر جلتا ہے۔ تقریباً 1.5 سیکنڈ بعد غبارہ اٹھنے لگتا ہے۔ چھوڑنے پر آہستہ آہستہ نیچے آتا ہے۔',
+    'سفید X پر اتریں۔ مرکز کے جتنا قریب، اتنا بہتر۔', 'اسی ہوا میں جتنی بار چاہیں دوبارہ کھیلیں۔',
+    'دوسرے غباروں کا بہاؤ دیکھیں', 'اوپر جانے کے لیے دبائے رکھیں', 'اس اونچائی پر بہاؤ دائیں طرف ہے', 'اس اونچائی پر بہاؤ بائیں طرف ہے', 'ہدف {d} دور', 'ہوا {n}',
+    'بالکل درمیان میں', 'سونا', 'چاندی', 'کامیاب لینڈنگ', 'ہدف سے باہر', 'مرکز سے فاصلہ', 'وہی ہوا دوبارہ', 'اگلی ہوا', 'شیئر کریں', 'کاپی ہو گیا', 'ابتدائی اسکرین',
+    'میرا غبارہ مرکز سے صرف {d} دور اترا!', 'ہوا میرے غبارے کو مرکز سے {d} دور لے گئی!'],
+  sw: ['Kiswahili', 'Puto la Hewa Moto', 'Fuata Upepo', 'Anza', 'Inapakia', 'Jinsi ya kucheza', 'Funga', 'Lugha', 'Sauti',
+    'Huwezi kugeuza kushoto au kulia. Upepo huvuma upande tofauti katika kila kimo. Tazama maputo mengine yanavyoelea, kisha chagua upepo wako.',
+    'Shikilia skrini', 'Shikilia kitufe cha nafasi au kitufe cha kipanya',
+    'Huwasha kichomeo. Puto huanza kupanda baada ya sekunde 1.5 hivi. Ukiachia, hushuka polepole.',
+    'Tua kwenye alama nyeupe ya X. Ukiwa karibu na katikati ni bora zaidi.', 'Unaweza kurudia upepo uleule mara nyingi upendavyo.',
+    'Tazama maputo mengine yanavyoelea', 'Shikilia ili upande', 'Kimo hiki huelekea kulia', 'Kimo hiki huelekea kushoto', 'Lengo liko {d}', 'Upepo {n}',
+    'Katikati kabisa', 'Dhahabu', 'Fedha', 'Umetua salama', 'Nje ya lengo', 'Umbali kutoka katikati', 'Rudia upepo huu', 'Upepo unaofuata', 'Shiriki', 'Imenakiliwa', 'Mwanzo',
+    'Nimetua na puto langu {d} tu kutoka katikati!', 'Upepo umepeleka puto langu {d} kutoka katikati!'],
+  ta: ['தமிழ்', 'வெப்பக் காற்று பலூன்', 'காற்றோடு பயணம்', 'தொடங்கு', 'ஏற்றுகிறது', 'விளையாடும் முறை', 'மூடு', 'மொழி', 'ஒலி',
+    'இடது வலது திருப்ப முடியாது. ஒவ்வொரு உயரத்திலும் காற்று வேறு திசையில் வீசும். மற்ற பலூன்கள் நகர்வதைப் பார்த்து உங்கள் காற்றைத் தேர்ந்தெடுங்கள்.',
+    'திரையை அழுத்திப் பிடிக்கவும்', 'ஸ்பேஸ் விசை அல்லது மவுஸ் பொத்தானை அழுத்திப் பிடிக்கவும்',
+    'பர்னர் எரியும். சுமார் 1.5 வினாடிக்குப் பின் பலூன் எழும்பும். விட்டால் மெதுவாக இறங்கும்.',
+    'வெள்ளை X குறியில் இறங்குங்கள். மையத்திற்கு அருகில் இருந்தால் சிறப்பு.', 'அதே காற்றில் எத்தனை முறை வேண்டுமானாலும் விளையாடலாம்.',
+    'மற்ற பலூன்கள் நகர்வதைப் பாருங்கள்', 'மேலே செல்ல அழுத்திப் பிடிக்கவும்', 'இந்த உயரத்தில் வலப்பக்கம் நகரும்', 'இந்த உயரத்தில் இடப்பக்கம் நகரும்', 'இலக்கு {d} தூரத்தில்', 'காற்று {n}',
+    'சரியாக மையத்தில்', 'தங்கம்', 'வெள்ளி', 'வெற்றிகரமான தரையிறக்கம்', 'இலக்கைத் தவறியது', 'மையத்திலிருந்து தூரம்', 'அதே காற்றில் மீண்டும்', 'அடுத்த காற்று', 'பகிர்', 'நகலெடுக்கப்பட்டது', 'முகப்பு',
+    'என் பலூன் மையத்திலிருந்து {d} தூரத்தில் இறங்கியது!', 'காற்று என் பலூனை மையத்திலிருந்து {d} தூரம் கொண்டு சென்றது!'],
+};
+
+export const LANGS = Object.keys(T).map((id) => ({ id, label: T[id][0] }));
+export const table = T;
+export const keys = KEYS;
+
+const known = (tag) => {
+  const t = String(tag || '').toLowerCase();
+  if (t.startsWith('zh')) return 'zh-Hant';
+  if (t.startsWith('in')) return 'id'; // 古い Android はインドネシア語を in と返す
+  return Object.keys(T).find((k) => k === t.split('-')[0]);
+};
+
+let lang = 'en';
+export const getLang = () => lang;
+export function setLang(tag) {
+  lang = known(tag) || 'en';
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'ar' || lang === 'ur' ? 'rtl' : 'ltr';
+}
+export function detectLang() {
+  let saved = null;
+  try { saved = localStorage.getItem('kikyu.lang'); } catch {}
+  const asked = new URLSearchParams(location.search).get('lang');
+  for (const t of [asked, saved, ...(navigator.languages || [navigator.language])]) if (known(t)) return known(t);
+  return 'en';
+}
+export function t(key, vars = {}) {
+  const s = T[lang][KEYS.indexOf(key) + 1] ?? '';
+  return s.replace(/\{(\w)\}/g, (_, k) => vars[k]);
+}
+export function meters(d, digits = 1) {
+  const n = new Intl.NumberFormat(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits, numberingSystem: 'latn', useGrouping: false }).format(d);
+  return lang === 'ja' ? `${n}m` : `\u2066${n}\u00a0${lang === "ru" ? "м" : "m"}\u2069`; // 右から書く言語でも「2.4 m」の並びを保つ
+}

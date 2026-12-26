@@ -1,36 +1,54 @@
 // 気球の動き。乱数も実時間も使わないので、同じ操作なら必ず同じ場所に降りる。
-import { FLIGHT, LAYERS, WINDS, GUIDES, GUIDE_LOOP, RANKS } from './config.js';
+import { FLIGHT, TOUCH, LAYER_BLEND, STAGES, FLIGHTS, SHIFT_NOTICE, GUIDES, GUIDE_LOOP, RANKS } from './config.js';
 
 const vec = ({ dir, speed }) => {
   const a = (dir * Math.PI) / 180;
   return { x: Math.sin(a) * speed, z: -Math.cos(a) * speed }; // 正面は -z
 };
+const mix = (a, b, k) => ({ x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k });
 
 export function makeCourse(index) {
-  const w = WINDS[index % WINDS.length];
-  const low = vec(w.low), high = vec(w.high);
-  return {
-    low, high,
-    target: {
-      x: low.x * w.target.low + high.x * w.target.high,
-      z: low.z * w.target.low + high.z * w.target.high,
-    },
+  const f = FLIGHTS[index % FLIGHTS.length], stage = STAGES[f.stage];
+  const course = {
+    stage: f.stage, tops: stage.tops, river: stage.river || null,
+    winds: f.winds.map(vec),
+    shift: f.shift ? { at: f.shift.at, over: f.shift.over, after: f.shift.after.map(vec) } : null,
+    target: { x: 0, z: 0 },
   };
+  for (const [layer, sec] of f.target) {
+    const w = course.winds[layer];
+    course.target.x += w.x * sec;
+    course.target.z += w.z * sec;
+  }
+  return course;
 }
 
-export function windAt(course, y) {
-  const t = Math.min(1, Math.max(0, (y - LAYERS.boundary) / LAYERS.blend + 0.5));
-  const k = t * t * (3 - 2 * t);
-  return {
-    x: course.low.x + (course.high.x - course.low.x) * k,
-    z: course.low.z + (course.high.z - course.low.z) * k,
-  };
+function layered(winds, tops, y) {
+  let w = winds[0];
+  tops.forEach((top, i) => {
+    const t = Math.min(1, Math.max(0, (y - top) / LAYER_BLEND + 0.5));
+    w = mix(w, winds[i + 1], t * t * (3 - 2 * t));
+  });
+  return w;
+}
+// 風が変わった割合（0 から 1）と、その積み重ね（秒）
+const turned = (s, t) => Math.min(1, Math.max(0, (t - s.at) / s.over));
+const turnedSum = (s, t) => (t <= s.at ? 0 : t < s.at + s.over ? (t - s.at) ** 2 / (2 * s.over) : t - s.at - s.over / 2);
+
+export function windAt(course, y, time = 0) {
+  const w = layered(course.winds, course.tops, y);
+  return course.shift ? mix(w, layered(course.shift.after, course.tops, y), turned(course.shift, time)) : w;
+}
+
+export function inRiver(course, x, z) {
+  const r = course.river;
+  return !!r && Math.abs(z - r.z - r.wave * Math.sin(x / r.length)) < r.half;
 }
 
 export function newFlight(course) {
   return {
     course, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
-    tick: 0, top: 0, landed: false,
+    tick: 0, top: 0, landed: false, bounces: 0, wet: false,
     heat: new Uint8Array(Math.round(FLIGHT.burnDelay / FLIGHT.step)), // 遅れて効く焚き火の列
   };
 }
@@ -49,12 +67,14 @@ export function stepFlight(f, burning) {
   f.y += f.vy * dt;
 
   if (f.y <= 0) {
-    f.y = f.vy = f.vx = f.vz = 0;
-    if (f.top >= FLIGHT.hopHeight) f.landed = true;
-    return;
+    f.y = 0;
+    const flown = f.top >= FLIGHT.hopHeight;
+    if (flown && inRiver(f.course, f.x, f.z)) { f.landed = f.wet = true; f.vx = f.vy = f.vz = 0; return; }
+    if (flown && f.vy < -TOUCH.soft && f.bounces < TOUCH.most) { f.vy *= -TOUCH.kick; f.bounces++; }
+    else { f.vx = f.vy = f.vz = 0; f.landed = flown; return; }
   }
   f.top = Math.max(f.top, f.y);
-  const w = windAt(f.course, f.y);
+  const w = windAt(f.course, f.y, f.tick * dt);
   f.vx += ((w.x - f.vx) * dt) / FLIGHT.windResponse;
   f.vz += ((w.z - f.vz) * dt) / FLIGHT.windResponse;
   f.x += f.vx * dt;
@@ -64,12 +84,22 @@ export function stepFlight(f, burning) {
 export const distanceToTarget = (f) =>
   Math.hypot(f.x - f.course.target.x, f.z - f.course.target.z);
 
-export const rankOf = (d) => RANKS.find((r) => d <= r.within)?.id ?? 'miss';
+export const rankOf = (d, wet = false) => (wet ? 'river' : RANKS.find((r) => d <= r.within)?.id ?? 'miss');
 
-// ほかの気球の位置。その高さの風だけで決まる。size は現れるとき・去るときの大きさ。
+export const guideHeight = (course, i) => GUIDES[i].heights[course.tops.length - 1];
+
+// ほかの気球の位置。その高さの風だけで決まる。time は飛び立ってからの秒（前は負）。
+// size は現れるとき・去るときの大きさ。
 export function guideAt(course, i, time) {
-  const g = GUIDES[i], half = GUIDE_LOOP / 2;
+  const g = GUIDES[i], y = guideHeight(course, i), half = GUIDE_LOOP / 2;
   const u = ((((g.at + half + time) % GUIDE_LOOP) + GUIDE_LOOP) % GUIDE_LOOP) - half;
-  const w = windAt(course, g.height);
-  return { x: w.x * u, y: g.height, z: -g.ahead + w.z * u, size: Math.min(1, (half - Math.abs(u)) / 3) };
+  const now = time + SHIFT_NOTICE, born = now - u - half; // 前ぶれの分だけ先の風に乗る
+  const w = windAt(course, y, born);
+  let x = w.x * u, z = -g.ahead + w.z * u;
+  if (course.shift) {
+    const s = course.shift, a = layered(course.winds, course.tops, y), b = layered(s.after, course.tops, y);
+    const k = turnedSum(s, now) - turnedSum(s, born) - turned(s, born) * (now - born);
+    x += (b.x - a.x) * k; z += (b.z - a.z) * k;
+  }
+  return { x, y, z, size: Math.min(1, (half - Math.abs(u)) / 3) };
 }

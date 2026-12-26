@@ -64,6 +64,17 @@ export async function prepare() {
       d[i] = a * (1 - k) ** 2 * Math.min(1, k * 30) * (0.6 + 0.4 * Math.sin(k * 60));
     }
   });
+  buf.splash = make(1.2, (d) => {
+    let a = 0;
+    for (let i = 0; i < d.length; i++) {
+      const k = i / d.length;
+      a += (noise() - a) * (0.5 - 0.42 * k);
+      d[i] = a * (1 - k) ** 1.6 * Math.min(1, k * 40) * 1.3;
+    }
+  });
+  buf.thud = make(0.4, (d) => {
+    for (let i = 0; i < d.length; i++) { const t = i / RATE; d[i] = Math.sin(2 * Math.PI * (75 - 70 * t) * t) * Math.exp(-t * 14) + noise() * 0.12 * Math.exp(-t * 30); }
+  });
   buf.chime = make(1.6, (d) => {
     [523.25, 659.25, 783.99, 1046.5].forEach((f, j) => {
       const s = Math.round(j * 0.1 * RATE);
@@ -103,6 +114,8 @@ export function setBurner(on) {
   burner.gain.setTargetAtTime(on ? 0.75 : 0, ctx.currentTime, on ? 0.04 : 0.12);
 }
 export const land = () => ctx && loops && play('grass', 0.7);
+export const splash = () => ctx && loops && play('splash', 0.6);
+export const thud = () => ctx && loops && play('thud', 0.7);
 export const chime = () => ctx && loops && play('chime', 0.6);
 
 export const isMuted = () => muted;

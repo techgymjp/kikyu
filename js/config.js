@@ -14,29 +14,44 @@ export const FLIGHT = {
   hopHeight: 6,        // この高さに届くまでは、地面に触れても着陸にしない
 };
 
-export const LAYERS = {
-  boundary: 40,        // 下の風と上の風の境目の高さ
-  blend: 6,            // 境目で風が入れ替わる厚み
+export const TOUCH = {
+  soft: 1.5,           // これより速く地面に着くと、かごが跳ねる
+  kick: 0.95,          // 跳ね返る強さ
+  most: 3,             // 跳ねる回数の上限
 };
 
-// 風の並び。target は「下の風に low 秒、上の風に high 秒乗ると着く場所」。
-// 両方の風を使わないと着かないように、下と上で左右を逆にしておく。
-export const WINDS = [
-  { low: { dir: 32, speed: 3.2 },  high: { dir: -30, speed: 5.0 }, target: { low: 44, high: 25 } },
-  { low: { dir: -36, speed: 3.0 }, high: { dir: 26, speed: 5.2 },  target: { low: 46, high: 27 } },
-  { low: { dir: 24, speed: 3.6 },  high: { dir: -42, speed: 4.6 }, target: { low: 50, high: 24 } },
-  { low: { dir: -28, speed: 3.4 }, high: { dir: 38, speed: 4.8 },  target: { low: 42, high: 28 } },
-  { low: { dir: 42, speed: 2.8 },  high: { dir: -20, speed: 5.4 }, target: { low: 46, high: 26 } },
-];
+export const LAYER_BLEND = 6;   // 層の境目で風が入れ替わる厚み
 
-// 手がかりになる5機。端末が弱くても消さない。
+export const STAGES = {
+  paddy: { tops: [40] },                    // 朝の田んぼ。層は2つ
+  river: { tops: [28, 58],                  // 広い川原。層は3つ。×印の手前の川に落ちると失敗
+    river: { z: -170, half: 14, wave: 7, length: 70 } },
+  dusk: { tops: [28, 58] },                 // 夕暮れの草原。途中で一度だけ風が変わる
+};
+
+// 1回ごとの風。winds は下の層から順に。
+// target は [下から何番目の層, 乗る秒数] の組で決める。
+// 夕暮れは、at 秒から over 秒かけて winds が after に変わる。
+export const FLIGHTS = [
+  { stage: 'paddy', winds: [{ dir: 32, speed: 3.2 }, { dir: -30, speed: 5.0 }], target: [[0, 44], [1, 25]] },
+  { stage: 'paddy', winds: [{ dir: -36, speed: 3.0 }, { dir: 26, speed: 5.2 }], target: [[0, 46], [1, 27]] },
+  { stage: 'river', winds: [{ dir: 38, speed: 2.8 }, { dir: -48, speed: 4.2 }, { dir: 12, speed: 6.0 }], target: [[0, 34], [1, 22], [2, 16]] },
+  { stage: 'river', winds: [{ dir: -30, speed: 3.0 }, { dir: 6, speed: 4.6 }, { dir: 50, speed: 5.4 }], target: [[0, 38], [1, 18], [2, 13]] },
+  { stage: 'dusk', winds: [{ dir: 30, speed: 3.0 }, { dir: -20, speed: 4.4 }, { dir: -46, speed: 5.4 }],
+    shift: { at: 38, over: 5, after: [{ dir: -34, speed: 3.0 }, { dir: 28, speed: 4.4 }, { dir: 50, speed: 5.4 }] }, target: [[0, 38], [1, 20], [2, 6]] },
+  { stage: 'dusk', winds: [{ dir: -38, speed: 3.2 }, { dir: 40, speed: 4.6 }, { dir: -8, speed: 5.8 }],
+    shift: { at: 30, over: 5, after: [{ dir: 36, speed: 3.0 }, { dir: -30, speed: 4.8 }, { dir: -52, speed: 5.0 }] }, target: [[0, 26], [1, 24], [2, 10]] },
+];
+export const SHIFT_NOTICE = 5; // ほかの気球の風は、自分よりこの秒数だけ先に変わる（前ぶれ）
+
+// 手がかりになる5機。端末が弱くても消さない。heights は層が2つのときと3つのとき。
 // at は「横切る道のりの真ん中を通る何秒前から始めるか」、ahead は真ん中までの距離。
 export const GUIDES = [
-  { height: 15, at: -13, ahead: 95 },
-  { height: 29, at: 3,   ahead: 150 },
-  { height: 53, at: -11, ahead: 120 },
-  { height: 68, at: 2,   ahead: 185 },
-  { height: 84, at: -20, ahead: 200 },
+  { heights: [15, 14], at: -13, ahead: 95 },
+  { heights: [29, 37], at: 3,   ahead: 150 },
+  { heights: [53, 48], at: -11, ahead: 120 },
+  { heights: [68, 68], at: 2,   ahead: 185 },
+  { heights: [84, 82], at: -20, ahead: 200 },
 ];
 export const GUIDE_LOOP = 64; // 横切り終えたら、この秒数でまた初めから
 

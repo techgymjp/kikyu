@@ -1,5 +1,5 @@
-import { FLIGHT, WINDS, WATCH, GAME_URL } from './config.js';
-import { makeCourse, newFlight, stepFlight, distanceToTarget, rankOf, guideAt } from './sim.js';
+import { FLIGHT, FLIGHTS, WATCH, SHIFT_NOTICE, RANKS, GAME_URL } from './config.js';
+import { makeCourse, newFlight, stepFlight, distanceToTarget, rankOf, guideAt, windAt } from './sim.js';
 import { createScene } from './scene.js';
 import * as sound from './audio.js';
 import { LANGS, t, setLang, getLang, detectLang, meters } from './i18n.js';
@@ -9,6 +9,8 @@ const store = {
   get(k) { try { return localStorage.getItem('kikyu.' + k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem('kikyu.' + k, v); } catch {} },
 };
+let best = {}; // 回ごとの一番良い結果（RANKS の何番目か）
+try { best = JSON.parse(store.get('best')) || {}; } catch {}
 const pc = matchMedia('(hover: hover) and (pointer: fine)').matches;
 const mobile = !pc;
 document.documentElement.classList.toggle('pc', pc);
@@ -29,6 +31,10 @@ function paintResult() {
   if (!result) return;
   $('rank').textContent = t(result.rank);
   $('distance').textContent = meters(result.d);
+  $('note').textContent = result.bounced ? t('bounced') : '';
+  // 6回分の成績。押すとその回を飛べる
+  $('log').innerHTML = FLIGHTS.map((_, i) => `<button class="${RANKS[best[i]]?.id || ''}" ${i === windNo ? 'aria-current="true"' : ''} aria-label="${t('wind', { n: i + 1 })}">${i + 1}</button>`).join('');
+  [...$('log').children].forEach((b, i) => { b.onclick = () => { sound.unlock(); begin(i); }; });
   $('result').className = `sheet ${result.rank}`;
 }
 $('lang').innerHTML = LANGS.map((l) => `<option value="${l.id}">${l.label}</option>`).join('');
@@ -40,6 +46,7 @@ paintText();
 let mode = 'title'; // title → watch → fly → land
 let windNo = 0, course = makeCourse(0), flight = newFlight(course);
 let clock = 0, carry = 0, watchLeft = 0, teach = false, landTime = 0;
+let bounced = 0;
 let novice = false; // まだ一度も成功していない人
 let held = false, prev = { x: 0, y: 0, z: 0 };
 const view = createScene($('view'), mobile);
@@ -62,16 +69,19 @@ function say(big, small) {
 function begin(index = windNo) {
   windNo = index;
   course = makeCourse(index);
+  view.setStage(course.stage);
+  bounced = 0;
   flight = newFlight(course);
   prev = { x: 0, y: 0, z: 0 };
-  clock = carry = 0;
+  carry = 0;
   held = false;
   novice = !store.get('landed');
   result = null;
   teach = !store.get('taught');
   watchLeft = teach ? WATCH.first : WATCH.normal;
+  clock = -watchLeft; // 0 で飛び立つ
   setMode('watch');
-  $('windNo').textContent = t('wind', { n: index + 1 });
+  $('windNo').textContent = `${t('wind', { n: index + 1 })} / ${FLIGHTS.length}`;
   say('goal', 'watch');
   view.cut();
   document.activeElement?.blur?.();
@@ -81,14 +91,16 @@ function finish() {
   const d = distanceToTarget(flight);
   // 表示と判定が食い違わないよう、表示と同じ桁にしてから判定する
   const shown = Math.round(d * 10) / 10;
-  result = { d: shown, rank: rankOf(shown) };
+  result = { d: shown, rank: rankOf(shown, flight.wet), bounced: flight.bounces > 0 && !flight.wet };
+  const good = RANKS.findIndex((r) => r.id === result.rank);
+  if (good >= 0 && !(best[windNo] <= good)) { best[windNo] = good; store.set('best', JSON.stringify(best)); }
   mode = 'land';
   document.body.dataset.mode = 'land';
   landTime = 0;
   held = false;
   sound.setBurner(false);
-  sound.land();
-  if (result.rank !== 'miss') { setTimeout(sound.chime, 350); store.set('landed', '1'); }
+  flight.wet ? sound.splash() : sound.land();
+  if (good >= 0) { setTimeout(sound.chime, 350); store.set('landed', '1'); }
   show('hud', false);
   paintResult();
 }
@@ -117,6 +129,7 @@ function frame(now) {
       if (teach) store.set('taught', '1');
       teach = false;
       setMode('fly');
+      clock = 0;
       say('hold');
       held = pressing.size > 0;
     }
@@ -127,11 +140,15 @@ function frame(now) {
       prev = { x: flight.x, y: flight.y, z: flight.z };
       stepFlight(flight, held);
       clock += FLIGHT.step;
+      if (flight.bounces > bounced) { bounced = flight.bounces; sound.thud(); }
     }
     sound.setBurner(held);
     // 一度うまく降りるまでは、次にすることを言葉で出す
     const left = distanceToTarget(flight);
-    if (flight.top < 8) say('hold');
+    const turn = course.shift ? clock - course.shift.at + SHIFT_NOTICE : -1; // 前ぶれから何秒たったか
+    if (turn > 0 && turn < SHIFT_NOTICE + 4) say('shift');
+    else if (flight.top < 8) say('hold');
+    else if (novice && left < 75 && flight.y < 16 && flight.top > 24) say('soft');
     else if (novice) say(left < 75 ? 'drop' : 'steer');
     else say();
     if (flight.landed) finish();
@@ -139,7 +156,7 @@ function frame(now) {
     clock += dt;
     if (mode === 'land') {
       landTime += dt;
-      if (landTime > 1.3 && $('result').hidden) { show('result', true); $('again').focus({ preventScroll: true }); }
+      if (landTime > 1.3 && $('result').hidden) { show('result', true); if (pc) $('again').focus({ preventScroll: true }); }
     }
   }
 
@@ -155,7 +172,7 @@ function frame(now) {
   view.draw({
     p, target: course.target, guides, mode, time: now / 1000, dt,
     burning: mode === 'title' ? (clock % 7) < 1.1 : held && mode === 'fly',
-    heat, cheer: mode === 'land' && result?.rank === 'bull' && landTime < 8,
+    heat, wind: windAt(course, 8, clock), cheer: mode === 'land' && result?.rank === 'bull' && landTime < 8,
   });
   tips(guides);
   mark();
@@ -177,7 +194,7 @@ function mark() {
 function tips(guides) {
   const on = mode === 'watch' && teach;
   const i = watchLeft > WATCH.first / 2 ? 0 : 2;
-  const g = guides[i], at = on && view.project(g.x, g.y + 20, g.z);
+  const g = guides[i], at = on && view.project(g.x, g.y + 21, g.z);
   show('tip', !!(on && at.ok));
   if (!on || !at.ok) return;
   const w = i === 0 ? course.low : course.high;
@@ -222,14 +239,14 @@ click('howOpen', () => show('how', true));
 click('howClose', () => show('how', false));
 click('again', () => begin());
 click('retry', () => begin());
-click('next', () => begin((windNo + 1) % WINDS.length));
-click('home', () => { flight = newFlight(course); result = null; setMode('title'); view.cut(); });
+click('next', () => begin((windNo + 1) % FLIGHTS.length));
+click('home', () => { begin(0); flight = newFlight(course); result = null; setMode('title'); view.cut(); });
 const paintMute = () => { $('mute').classList.toggle('off', sound.isMuted()); $('mute').setAttribute('aria-pressed', String(!sound.isMuted())); };
 click('mute', () => { sound.toggleMute(); paintMute(); });
 paintMute();
 
 click('share', async () => {
-  const text = `${t(result.rank === 'miss' ? 'postMiss' : 'post', { d: meters(result.d) })} #techgym`.replace(/[\u2066\u2069]/g, '');
+  const text = `${t(result.rank === 'miss' || result.rank === 'river' ? 'postMiss' : 'post', { d: meters(result.d) })} #techgym`.replace(/[\u2060\u2066\u2069]/g, '');
   if (navigator.share) {
     try { await navigator.share({ text, url: GAME_URL }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
@@ -248,4 +265,4 @@ sound.prepare().catch(() => {}).then(() => {
 });
 
 // 動作確認用
-window.__kikyu = { view, get flight() { return flight; }, get mode() { return mode; }, press };
+window.__kikyu = { view, begin, skip(sec) { flight.tick += Math.round(sec / FLIGHT.step); clock += sec; }, get flight() { return flight; }, get mode() { return mode; }, press };

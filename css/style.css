@@ -45,8 +45,14 @@ h1 small:empty { display: none; }
 @keyframes rise { from { transform: translate(-50%, 30px); opacity: 0; } }
 #rank { font-size: 25px; font-weight: 900; line-height: 1.3; }
 .from { font-size: 14px; }
-#distance { font-size: 56px; font-weight: 900; line-height: 1.1; margin-bottom: 14px; font-variant-numeric: tabular-nums; }
-.sheet .main { width: 100%; }
+#distance { font-size: 56px; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.sheet .main { width: 100%; margin-top: 12px; }
+#note { font-size: 15px; line-height: 1.4; }
+#log { display: flex; justify-content: center; gap: 4px; margin-top: 10px; direction: ltr; }
+#log button { min-height: 44px; width: 44px; padding: 0; border-radius: 50%; background-color: #eee0c8; background-clip: padding-box; border: 5px solid transparent; font-size: 14px; }
+#log .ok { background-color: #a9c08a; } #log .silver { background-color: #b9c3d1; } #log .gold { background-color: #f0bd3a; } #log .bull { background-color: var(--red); color: #fff; }
+#log [aria-current] { box-shadow: inset 0 0 0 2px var(--ink); }
+.river #rank { color: #23678a; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
 .row button { background: #f3e2c5; line-height: 1.25; padding-inline: 8px; }
 .bull #rank { color: var(--red); } .gold #rank { color: #a06a00; } .silver #rank { color: #5c6677; } .ok #rank { color: #3d6b34; }
@@ -61,5 +67,5 @@ h3 + p, h3 + h3 + p { margin-top: -8px; }
 #table { list-style: none; padding: 0; border-top: 2px solid #ead7b6; }
 #table li { display: flex; justify-content: space-between; padding: 7px 2px; border-bottom: 2px solid #ead7b6; }
 #howClose { margin-top: 8px; }
-@media (max-height: 560px) { #distance { font-size: 40px; margin-bottom: 8px; } h1 { font-size: 38px; } #title { padding-top: calc(var(--top) + 14px); } .buttons { grid-template-columns: 1fr 1fr; width: min(100%, 480px); } .buttons .main { grid-column: 1 / -1; } }
+@media (max-height: 560px) { #distance { font-size: 34px; } h1 { font-size: 38px; } #title { padding-top: calc(var(--top) + 14px); } .buttons { grid-template-columns: 1fr 1fr; width: min(100%, 480px); } .buttons .main { grid-column: 1 / -1; } }
 @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }

@@ -18,6 +18,7 @@
 <link rel="modulepreload" href="js/config.js">
 <link rel="modulepreload" href="js/sim.js">
 <link rel="modulepreload" href="js/scene.js">
+<link rel="modulepreload" href="js/track.js">
 <link rel="modulepreload" href="js/audio.js">
 <link rel="modulepreload" href="js/i18n.js">
 </head>
@@ -35,23 +36,28 @@
 
 <div id="hud" hidden>
   <div class="top"><button id="retry" class="round" data-label="again"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4v4h4"/></svg></button>
-    <p><span id="windNo"></span><span id="far"></span></p></div>
+    <p><span id="windNo"></span><span id="far"></span><span id="wind"><span id="windText"></span><i id="windBars"><i></i><i></i><i></i></i></span></p></div>
   <p id="hint"></p>
+  <button id="drop" hidden><svg viewBox="0 0 24 24"><path d="M9 7h6l-1.2 2.5c3 1.6 4.7 4.3 4.7 7 0 2.700-2 4.500-6.500 4.500S5.500 19.200 5.500 16.500c0-2.700 1.700-5.400 4.700-7zM10 7c-1-2 .5-3.500 2-4 1.500.5 3 2 2 4"/></svg><span data-t="throw"></span></button>
 </div>
 <button id="mute" class="round" data-label="sound"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10z"/><path class="wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
 <div id="mark" hidden></div>
 <div id="tip" hidden></div>
 
 <section id="result" class="sheet" hidden>
-  <p id="rank"></p>
-  <p class="from" data-t="fromCenter"></p>
-  <p id="distance"></p>
+  <div class="score">
+    <button id="trackOpen" data-label="track"><canvas id="track" width="264" height="300"></canvas></button>
+    <div><p id="rank"></p><p class="from" data-t="fromCenter"></p><p id="distance"></p></div>
+  </div>
   <p id="note"></p>
+  <p id="bagLine"></p>
   <button id="again" class="main" data-t="again"></button>
   <div class="row"><button id="next" data-t="next"></button><button id="share" data-t="share"></button></div>
   <div id="log"></div>
   <button id="home" class="plain" data-t="home"></button>
 </section>
+
+<div id="photo" role="button" data-label="close" tabindex="0" hidden><canvas id="trackBig"></canvas></div>
 
 <section id="how" hidden>
   <div class="page">
@@ -63,6 +69,8 @@
     <p data-t="howBurn"></p>
     <p data-t="soft"></p>
     <p data-t="howLand"></p>
+    <h3><span data-t="throw"></span><span class="keys key"> (D)</span></h3>
+    <p data-t="howBag"></p>
     <ul id="table"></ul>
     <p data-t="howAgain"></p>
     <button id="howClose" class="main" data-t="close"></button>

@@ -20,6 +20,13 @@ export const TOUCH = {
   most: 3,             // 跳ねる回数の上限
 };
 
+export const BAG = {
+  minHeight: 10,       // これより低いと落とせない（真上まで降りて置くだけ、を防ぐ）
+  gravity: 9.8,
+  drag: 0.7,           // 空気の抵抗。大きいほどゆっくり落ちる
+  windResponse: 1.5,   // 落ちながら風に流される速さ（大きいほど流されにくい）
+};
+
 export const LAYER_BLEND = 6;   // 層の境目で風が入れ替わる厚み
 
 export const STAGES = {

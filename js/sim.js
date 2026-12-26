@@ -1,5 +1,5 @@
 // 気球の動き。乱数も実時間も使わないので、同じ操作なら必ず同じ場所に降りる。
-import { FLIGHT, TOUCH, LAYER_BLEND, STAGES, FLIGHTS, SHIFT_NOTICE, GUIDES, GUIDE_LOOP, RANKS } from './config.js';
+import { FLIGHT, TOUCH, BAG, LAYER_BLEND, STAGES, FLIGHTS, SHIFT_NOTICE, GUIDES, GUIDE_LOOP, RANKS } from './config.js';
 
 const vec = ({ dir, speed }) => {
   const a = (dir * Math.PI) / 180;
@@ -48,9 +48,28 @@ export function inRiver(course, x, z) {
 export function newFlight(course) {
   return {
     course, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
-    tick: 0, top: 0, landed: false, bounces: 0, wet: false,
+    tick: 0, top: 0, landed: false, bounces: 0, wet: false, bag: null,
+    trail: [{ x: 0, y: 0, z: 0 }], // 航跡。0.25秒ごとに記録する
     heat: new Uint8Array(Math.round(FLIGHT.burnDelay / FLIGHT.step)), // 遅れて効く焚き火の列
   };
+}
+
+// 砂袋は1回の飛行に1つだけ。気球の勢いのまま離れ、風に流されて落ちる
+export const canDrop = (f) => !f.bag && !f.landed && f.y >= BAG.minHeight;
+export function dropBag(f) {
+  if (!canDrop(f)) return false;
+  f.bag = { x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, down: false, wet: false };
+  return true;
+}
+function stepBag(f) {
+  const b = f.bag, dt = FLIGHT.step;
+  if (!b || b.down) return;
+  const w = windAt(f.course, b.y, f.tick * dt);
+  b.vy -= (BAG.gravity + BAG.drag * b.vy) * dt;
+  b.vx += ((w.x - b.vx) * dt) / BAG.windResponse;
+  b.vz += ((w.z - b.vz) * dt) / BAG.windResponse;
+  b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+  if (b.y <= 0) { b.y = 0; b.down = true; b.wet = inRiver(f.course, b.x, b.z); }
 }
 
 export function stepFlight(f, burning) {
@@ -60,12 +79,14 @@ export function stepFlight(f, burning) {
   const lift = f.heat[i];
   f.heat[i] = burning ? 1 : 0;
   f.tick++;
+  stepBag(f);
 
   let want = lift ? FLIGHT.riseSpeed : -FLIGHT.sinkSpeed;
   if (want > 0) want *= Math.min(1, Math.max(0, (FLIGHT.ceiling - f.y) / 10));
   f.vy += ((want - f.vy) * dt) / FLIGHT.response;
   f.y += f.vy * dt;
 
+  if (f.tick % 15 === 0 && f.y > 0) f.trail.push({ x: f.x, y: f.y, z: f.z });
   if (f.y <= 0) {
     f.y = 0;
     const flown = f.top >= FLIGHT.hopHeight;
@@ -81,8 +102,8 @@ export function stepFlight(f, burning) {
   f.z += f.vz * dt;
 }
 
-export const distanceToTarget = (f) =>
-  Math.hypot(f.x - f.course.target.x, f.z - f.course.target.z);
+export const distanceToTarget = (f, p = f) =>
+  Math.hypot(p.x - f.course.target.x, p.z - f.course.target.z);
 
 export const rankOf = (d, wet = false) => (wet ? 'river' : RANKS.find((r) => d <= r.within)?.id ?? 'miss');
 

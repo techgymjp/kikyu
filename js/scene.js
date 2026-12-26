@@ -461,6 +461,27 @@ export function createScene(canvas, mobile) {
   ];
   const guides = GUIDES.map((_, i) => balloon(looks[i], false));
 
+  // 砂袋。目立つ布の尾がついている
+  const sack = (() => {
+    const b = new Baker();
+    b.add(new THREE.SphereGeometry(0.62, 12, 8), 0xe9dcc0, at(0, 0.55, 0, 0, 1, 0.9));
+    b.add(new THREE.CylinderGeometry(0.2, 0.3, 0.35, 8), 0xc9b48c, at(0, 1.2, 0));
+    for (let i = 0; i < 6; i++) b.add(new THREE.BoxGeometry(0.42, 0.85, 0.05), i % 2 ? 0xffffff : 0xff5a1f, at(sin(i * 1.3) * 0.14, 1.8 + i * 0.8, 0, i * 0.4));
+    const m = new THREE.Mesh(b.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    const sh = new THREE.Mesh(shadowGeo, new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 0.8 }));
+    sh.scale.setScalar(0.17); sh.renderOrder = 1;
+    m.visible = sh.visible = false;
+    scene.add(m, sh);
+    return { m, sh };
+  })();
+  function placeBag(b, time) {
+    sack.m.visible = sack.sh.visible = !!b;
+    if (!b) return;
+    sack.m.position.set(b.x, b.y + 0.8, b.z);
+    sack.m.rotation.set(b.down ? 1.25 : sin(time * 9) * 0.12, time * (b.down ? 0 : 3), 0); // 着くと尾が倒れる
+    sack.sh.position.set(b.x, 1.02, b.z);
+  }
+
   // 野焼きの煙。×印の近くから昇り、地面の近くの風で傾く
   const puffTex = canvasTexture(64, (g, s) => {
     const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
@@ -536,6 +557,7 @@ export function createScene(canvas, mobile) {
       const shine = world.near.userData.shine;
       if (shine) shine.offset.x = (s.time * -0.02) % 1;
       place(me, s.p.x, s.p.y, s.p.z);
+      placeBag(s.bag, s.time);
       me.body.rotation.z = clamp((s.lean?.x || 0) * -0.012, -0.06, 0.06);
       fire(me, s.burning, s.time, s.heat ? 0.75 : 0);
       s.guides.forEach((g, i) => {
@@ -546,9 +568,10 @@ export function createScene(canvas, mobile) {
       follow(s.p, s.target, s.mode, s.dt);
       // 手前に来て視界をふさぐ気球だけ透かす（消しはしない）
       guides.forEach((b) => {
-        const near = b.body.position.distanceTo(camera.position) < 52, m = b.cloth;
+        const gap = b.body.position.distanceTo(camera.position), near = gap < 52, m = b.cloth;
         if (m.transparent !== near) { m.transparent = near; m.depthWrite = !near; m.needsUpdate = true; }
-        m.opacity = near ? 0.35 : 1;
+        m.opacity = near ? 0.35 * smooth(gap, 14, 34) : 1;
+        b.shadow.visible = gap > 20;
       });
       renderer.render(scene, camera);
     },

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FLIGHT, FLIGHTS, GUIDES, SHIFT_NOTICE } from '../js/config.js';
-import { makeCourse, newFlight, stepFlight, distanceToTarget, windAt, guideAt, guideHeight, rankOf, inRiver } from '../js/sim.js';
+import { makeCourse, newFlight, stepFlight, distanceToTarget, windAt, guideAt, guideHeight, rankOf, inRiver, dropBag, canDrop } from '../js/sim.js';
 
 // 各層で決めた秒数ただよってから離す操縦。flare なら地面の手前で一度焚く
 export function fly(course, secs, flare = true) {
@@ -61,6 +61,31 @@ test('ほかの気球は、その高さの風どおりに流れる。風が変�
       assert.ok(Math.abs((q.x - p.x) / e - w.x) < 1e-2 && Math.abs((q.z - p.z) / e - w.z) < 1e-2, `${n} ${i} ${t}`);
     }));
   }
+});
+
+test('砂袋: 10m以上で1つだけ落とせ、狙えば中心1m以内に落ち、気球より先に着く', () => {
+  const c = makeCourse(0);
+  let best = { d: 1e9 };
+  const tryIt = (a, b) => { // 低い所で a 秒、高い所で b 秒。降りる途中の14mで落とす
+    const f = newFlight(c);
+    while (!f.landed) {
+      const t = f.tick / 60;
+      stepFlight(f, t < a ? f.y + f.vy * 2.2 < 22 : t < a + b ? f.y + f.vy * 2.2 < 62 : false);
+      if (t > a + b && f.y < 14) dropBag(f);
+    }
+    assert.ok(f.bag.down);
+    const d = distanceToTarget(f, f.bag);
+    if (d < best.d) best = { d, a, b, landing: distanceToTarget(f) };
+  };
+  for (let a = 14; a <= 32; a += 2) for (let b = 12; b <= 28; b += 2) tryIt(a, b);
+  for (const q of [0.5, 0.12]) { const { a, b } = best; for (let m = -4; m <= 4; m++) for (let n = -4; n <= 4; n++) tryIt(a + m * q, b + n * q); }
+  console.log('砂袋の最良', best);
+  assert.ok(best.d < 1);
+  const f = newFlight(c); f.y = 9.9;
+  assert.equal(dropBag(f), false);
+  f.y = 10;
+  assert.equal(dropBag(f), true);
+  assert.equal(canDrop(f), false);
 });
 
 test('結果の境目', () => {

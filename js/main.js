@@ -1,8 +1,9 @@
 import { FLIGHT, FLIGHTS, WATCH, SHIFT_NOTICE, RANKS, GAME_URL } from './config.js';
-import { makeCourse, newFlight, stepFlight, distanceToTarget, rankOf, guideAt, windAt } from './sim.js';
+import { makeCourse, newFlight, stepFlight, distanceToTarget, rankOf, guideAt, windAt, canDrop, dropBag } from './sim.js';
 import { createScene } from './scene.js';
+import { drawTrack } from './track.js';
 import * as sound from './audio.js';
-import { LANGS, t, setLang, getLang, detectLang, meters } from './i18n.js';
+import { LANGS, t, setLang, getLang, detectLang, meters, speed } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -10,7 +11,8 @@ const store = {
   set(k, v) { try { localStorage.setItem('kikyu.' + k, v); } catch {} },
 };
 let best = {}; // 回ごとの一番良い結果（RANKS の何番目か）
-try { best = JSON.parse(store.get('best')) || {}; } catch {}
+let bestBag = {};
+try { best = JSON.parse(store.get('best')) || {}; bestBag = JSON.parse(store.get('bag')) || {}; } catch {}
 const pc = matchMedia('(hover: hover) and (pointer: fine)').matches;
 const mobile = !pc;
 document.documentElement.classList.toggle('pc', pc);
@@ -31,9 +33,18 @@ function paintResult() {
   if (!result) return;
   $('rank').textContent = t(result.rank);
   $('distance').textContent = meters(result.d);
+  drawTrack($('track'), { trail: flight.trail, course, bag: flight.bag });
+  picture = null;
+  const big = $('trackBig');
+  big.width = 1080; big.height = 1350;
+  drawTrack(big, { trail: flight.trail, course, bag: flight.bag }, [`${t(result.rank)}  ${meters(result.d)}`, `${t('name')}  #techgym`]);
+  // 押した瞬間にシェアできるよう、絵は先に用意しておく
+  const mine = result;
+  big.toBlob((b) => { if (b && result === mine) picture = new File([b], 'balloon.jpg', { type: 'image/jpeg' }); }, 'image/jpeg', 0.88);
   $('note').textContent = result.bounced ? t('bounced') : '';
-  // 6回分の成績。押すとその回を飛べる
-  $('log').innerHTML = FLIGHTS.map((_, i) => `<button class="${RANKS[best[i]]?.id || ''}" ${i === windNo ? 'aria-current="true"' : ''} aria-label="${t('flight', { n: i + 1, m: FLIGHTS.length })}">${i + 1}</button>`).join('');
+  $('bagLine').innerHTML = `<span>${t('bag')}</span>` + (result.bag ? `<b>${meters(result.bag.d)}</b><em class="${result.bag.rank}">${t(result.bag.rank)}</em>` : `<span>${t('bagNone')}</span>`);
+  // 6回分の成績。丸の色が着陸、下の点が砂袋。押すとその回を飛べる
+  $('log').innerHTML = FLIGHTS.map((_, i) => `<button class="${RANKS[best[i]]?.id || ''}" ${i === windNo ? 'aria-current="true"' : ''} aria-label="${t('flight', { n: i + 1, m: FLIGHTS.length })}">${i + 1}<i class="${RANKS[bestBag[i]]?.id || ''}"></i></button>`).join('');
   [...$('log').children].forEach((b, i) => { b.onclick = () => { sound.unlock(); begin(i); }; });
   $('result').className = `sheet ${result.rank}`;
 }
@@ -46,7 +57,8 @@ paintText();
 let mode = 'title'; // title → watch → fly → land
 let windNo = 0, course = makeCourse(0), flight = newFlight(course);
 let clock = 0, carry = 0, watchLeft = 0, teach = false, landTime = 0;
-let bounced = 0;
+let picture = null; // シェアする航跡の絵
+let bounced = 0, bagSeen = 0; // bagSeen: 砂袋が落ちた時刻
 let novice = false; // まだ一度も成功していない人
 let held = false, prev = { x: 0, y: 0, z: 0 };
 const view = createScene($('view'), mobile);
@@ -58,11 +70,12 @@ function setMode(m) {
   show('title', m === 'title');
   show('hud', m === 'watch' || m === 'fly');
   show('result', false);
+  show('photo', false);
 }
 
 // 大きな1行と、必要なら小さな補足
-function say(big, small) {
-  const text = [big && t(big), small && t(small)].filter(Boolean).join('\n');
+function say(big, small, raw) {
+  const text = [raw, big && t(big), small && t(small)].filter(Boolean).join('\n');
   if ($('hint').textContent !== text) { $('hint').textContent = text; $('hint').classList.toggle('two', !!small); }
 }
 
@@ -70,7 +83,10 @@ function begin(index = windNo) {
   windNo = index;
   course = makeCourse(index);
   view.setStage(course.stage);
+  sound.setStage(course.stage);
+  picture = null;
   bounced = 0;
+  bagSeen = 0;
   flight = newFlight(course);
   prev = { x: 0, y: 0, z: 0 };
   carry = 0;
@@ -87,21 +103,37 @@ function begin(index = windNo) {
   document.activeElement?.blur?.();
 }
 
+function bagScore() {
+  const b = flight.bag;
+  if (!b) return null;
+  const d = Math.round(distanceToTarget(flight, b) * 10) / 10;
+  return { d, rank: rankOf(d, b.wet) };
+}
+function drop() {
+  if (mode !== 'fly' || !dropBag(flight)) return;
+  sound.unlock();
+  show('drop', false);
+}
+
 function finish() {
   const d = distanceToTarget(flight);
   // 表示と判定が食い違わないよう、表示と同じ桁にしてから判定する
   const shown = Math.round(d * 10) / 10;
-  result = { d: shown, rank: rankOf(shown, flight.wet), bounced: flight.bounces > 0 && !flight.wet };
+  result = { d: shown, rank: rankOf(shown, flight.wet), bounced: flight.bounces > 0 && !flight.wet, bag: bagScore() };
   const good = RANKS.findIndex((r) => r.id === result.rank);
   if (good >= 0 && !(best[windNo] <= good)) { best[windNo] = good; store.set('best', JSON.stringify(best)); }
   mode = 'land';
   document.body.dataset.mode = 'land';
   landTime = 0;
   held = false;
+  const bagGood = RANKS.findIndex((r) => r.id === result.bag?.rank);
+  if (bagGood >= 0 && !(bestBag[windNo] <= bagGood)) { bestBag[windNo] = bagGood; store.set('bag', JSON.stringify(bestBag)); }
   sound.setBurner(false);
   flight.wet ? sound.splash() : sound.land();
-  if (good >= 0) { setTimeout(sound.chime, 350); store.set('landed', '1'); }
+  if (good >= 0 || bagGood >= 0) setTimeout(sound.chime, 350);
+  if (good >= 0) store.set('landed', '1');
   show('hud', false);
+  sound.setAir(0, 0);
   paintResult();
 }
 
@@ -141,14 +173,21 @@ function frame(now) {
       stepFlight(flight, held);
       clock += FLIGHT.step;
       if (flight.bounces > bounced) { bounced = flight.bounces; sound.thud(); }
+      if (flight.bag?.down && !bagSeen) { bagSeen = clock; flight.bag.wet ? sound.splash() : sound.thud(); }
     }
     sound.setBurner(held);
     // 一度うまく降りるまでは、次にすることを言葉で出す
     const left = distanceToTarget(flight);
     const turn = course.shift ? clock - course.shift.at + SHIFT_NOTICE : -1; // 前ぶれから何秒たったか
-    if (turn > 0 && turn < SHIFT_NOTICE + 4) say('shift');
+    const w = windAt(course, flight.y, clock);
+    sound.setAir(flight.y, flight.y > 0 ? Math.hypot(w.x - flight.vx, w.z - flight.vz) : 0);
+    show('drop', !flight.bag);
+    $('drop').disabled = !canDrop(flight);
+    if (bagSeen && clock - bagSeen < 2.6) say(null, null, `${t('bag')} ${meters(bagScore().d)}`);
+    else if (turn > 0 && turn < SHIFT_NOTICE + 4) say('shift');
     else if (flight.top < 8) say('hold');
     else if (novice && left < 75 && flight.y < 16 && flight.top > 24) say('soft');
+    else if (novice && canDrop(flight) && left < 60) say('bagNow');
     else if (novice) say(left < 75 ? 'drop' : 'steer');
     else say();
     if (flight.landed) finish();
@@ -172,17 +211,21 @@ function frame(now) {
   view.draw({
     p, target: course.target, guides, mode, time: now / 1000, dt,
     burning: mode === 'title' ? (clock % 7) < 1.1 : held && mode === 'fly',
-    heat, wind: windAt(course, 8, clock), cheer: mode === 'land' && result?.rank === 'bull' && landTime < 8,
+    heat, bag: mode === 'title' ? null : flight.bag, wind: windAt(course, 8, clock), cheer: mode === 'land' && result?.rank === 'bull' && landTime < 8,
   });
   tips(guides);
   mark();
 }
 
-// 残りの距離は画面の上に出す。×印の場所は、飛び立つ前だけ小さな▼で示す
+// 残りの距離と、いまの高さの風の強さを画面の上に出す。向きは出さない。×印の場所は、飛び立つ前だけ小さな▼で示す
 function mark() {
   if (mode !== 'watch' && mode !== 'fly') return;
   const text = t('toTarget', { d: meters(distanceToTarget(flight), 0) });
   if ($('far').textContent !== text) $('far').textContent = text;
+  const w = windAt(course, flight.y, clock), power = Math.hypot(w.x, w.z);
+  const now = `${t('windNow')} ${speed(power)}`;
+  if ($('windText').textContent !== now) $('windText').textContent = now;
+  $('windBars').dataset.level = power < 3.6 ? 1 : power < 5 ? 2 : 3;
   const { x, z } = course.target, at = view.project(x, 3, z);
   show('mark', mode === 'watch' && at.ok);
   $('mark').style.transform = `translate(${at.x}px, ${at.y - 6}px) translate(-50%, -100%)`;
@@ -216,8 +259,9 @@ $('view').addEventListener('pointerdown', (e) => {
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) addEventListener(ev, (e) => press(e.pointerId, false));
 addEventListener('keydown', (e) => {
   if (e.code === 'Space' && (mode === 'watch' || mode === 'fly')) { e.preventDefault(); sound.unlock(); press('key', true); }
+  if (e.code === 'KeyD' && !e.repeat) drop();
   if (e.code === 'KeyR' && mode !== 'title' && !e.repeat) begin();
-  if (e.code === 'Escape') show('how', false);
+  if (e.code === 'Escape') { show('how', false); show('photo', false); }
 });
 addEventListener('keyup', (e) => {
   if (e.code !== 'Space') return;
@@ -240,11 +284,19 @@ click('retry', () => begin());
 click('next', () => begin((windNo + 1) % FLIGHTS.length));
 click('home', () => { begin(0); flight = newFlight(course); result = null; setMode('title'); view.cut(); });
 const paintMute = () => { $('mute').classList.toggle('off', sound.isMuted()); $('mute').setAttribute('aria-pressed', String(!sound.isMuted())); };
+// 離すのを待たず、触れた瞬間に落とす
+$('drop').addEventListener('pointerdown', (e) => { e.preventDefault(); drop(); });
+$('drop').onclick = drop;
+click('trackOpen', () => show('photo', true));
+click('photo', () => show('photo', false));
 click('mute', () => { sound.toggleMute(); paintMute(); });
 paintMute();
 
 click('share', async () => {
-  const text = `${t(result.rank === 'miss' || result.rank === 'river' ? 'postMiss' : 'post', { d: meters(result.d) })} #techgym`.replace(/[\u2060\u2066\u2069]/g, '');
+  const text = `${t(result.rank === 'miss' || result.rank === 'river' ? 'postMiss' : 'post', { d: meters(result.d) })}${result.bag && !result.bag.wet ? ` ${t('bag')}: ${meters(result.bag.d)}` : ''} #techgym`.replace(/[\u2060\u2066\u2069]/g, '');
+  if (picture && navigator.canShare?.({ files: [picture] })) {
+    try { await navigator.share({ text: `${text} ${GAME_URL}`, files: [picture] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
   if (navigator.share) {
     try { await navigator.share({ text, url: GAME_URL }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }

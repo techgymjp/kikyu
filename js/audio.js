@@ -1,6 +1,6 @@
 // 音はすべて計算で作る。prepare() が終わるまでゲームは始められない。
 const RATE = 22050;
-let ctx, master, burner, loops = false, muted = false;
+let ctx, master, burner, gust, around = {}, stage = 'paddy', loops = false, muted = false;
 const buf = {};
 try { muted = localStorage.getItem('kikyu.mute') === '1'; } catch {}
 
@@ -22,18 +22,30 @@ export async function prepare() {
   let seed = 7;
   const noise = () => { seed = (seed * 16807) % 2147483647; return (seed / 2147483647) * 2 - 1; };
 
-  // バーナーの「ゴオッ」。つなぎ目が聞こえないよう端を重ねる
-  buf.burner = make(2, (d) => {
+  // つなぎ目が聞こえないよう、端を重ねた繰り返し音
+  const loop = (sec, next) => make(sec, (d) => {
     const n = d.length, over = RATE / 4, raw = new Float32Array(n + over);
-    let a = 0, b = 0;
-    for (let i = 0; i < raw.length; i++) {
-      const w = noise();
-      a += (w - a) * 0.05; b += (w - b) * 0.3;
-      raw[i] = a * 2.2 + b * 0.35;
-    }
+    for (let i = 0; i < raw.length; i++) raw[i] = next(i / RATE);
     for (let i = 0; i < n; i++) {
       const k = Math.min(1, i / over);
       d[i] = i < over ? raw[i] * Math.sqrt(k) + raw[n + i] * Math.sqrt(1 - k) : raw[i];
+    }
+  });
+  let a = 0, b = 0, c = 0;
+  // バーナーの「ゴオッ」
+  buf.burner = loop(2, () => { const w = noise(); a += (w - a) * 0.05; b += (w - b) * 0.3; return a * 2.2 + b * 0.35; });
+  // 層の境目を抜けるときの風。気球が風に乗りきると聞こえなくなる
+  buf.gust = loop(3, (t) => { const w = noise(); a += (w - a) * 0.09; b += (a - b) * 0.09; return b * 3.2 * (0.75 + 0.25 * Math.sin(t * 2.1)); });
+  // 川のせせらぎ
+  buf.stream = loop(3.5, (t) => { const w = noise(); a += (w - a) * 0.35; b += (a - b) * 0.05; c += (w - c) * 0.02; return (a - b) * 0.32 * (0.8 + 0.2 * Math.sin(t * 7) * Math.sin(t * 2.3)) + c * 0.5; });
+  await pause();
+  // 夕暮れの虫の声
+  buf.insects = make(6, (d) => {
+    for (const [f, at, len, vol] of [[4100, 0.2, 2.2, 0.28], [3650, 1.7, 2.4, 0.2], [4100, 3.4, 2.2, 0.24]]) {
+      for (let i = 0; i < len * RATE; i++) {
+        const t = i / RATE, k = t / len;
+        d[Math.round(at * RATE) + i] += Math.sin(2 * Math.PI * f * t) * Math.sin(Math.PI * k) * Math.max(0, Math.sin(2 * Math.PI * 21 * t)) ** 2 * vol;
+      }
     }
   });
   await pause();
@@ -51,6 +63,13 @@ export async function prepare() {
     };
     for (const [at, vol] of [[0.8, 0.5], [6.2, 0.25], [10.5, 0.4]]) {
       for (let i = 0; i < 5; i++) chirp(at + i * 0.17, 3300 + (i % 2) * 500, 4200 - (i % 3) * 300, 0.1, vol);
+    }
+    // 遠くの犬
+    for (const at of [12.3, 12.75]) for (let i = 0, ph = 0, lp = 0; i < 0.2 * RATE; i++) {
+      const k = i / (0.2 * RATE);
+      ph += (2 * Math.PI * (520 - 240 * k)) / RATE;
+      lp += (Math.sign(Math.sin(ph)) * 0.6 + noise() * 0.25 - lp) * 0.22;
+      d[Math.round(at * RATE) + i] += lp * Math.sin(Math.PI * k) * 0.35;
     }
     for (const at of [3.6, 8.6]) { chirp(at, 2500, 2350, 0.32, 0.3); chirp(at + 0.42, 2100, 1950, 0.5, 0.3); }
   });
@@ -102,9 +121,21 @@ export function unlock() {
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
   if (!loops) {
     loops = true;
-    play('birds', 0.09, true);
+    for (const n of ['birds', 'stream', 'insects']) around[n] = play(n, 0, true);
+    gust = play('gust', 0, true);
+    setAir(0, 0);
     burner = play('burner', 0, true); // 先に鳴らしておき、焚いた瞬間に音量だけ上げる
   }
+}
+
+// 舞台の音。高く上がるほど地上の音は遠くなる。slip は気球と風の速さの差
+const MIX = { paddy: { birds: 0.11 }, river: { birds: 0.05, stream: 0.3 }, dusk: { insects: 0.12 } };
+export const setStage = (id) => { stage = id; };
+export function setAir(height, slip) {
+  if (!gust) return;
+  const near = 0.25 + 0.75 / (1 + (height / 30) ** 2), now = ctx.currentTime;
+  for (const n in around) around[n].gain.setTargetAtTime((MIX[stage][n] || 0) * near, now, 0.4);
+  gust.gain.setTargetAtTime(Math.min(0.5, slip * 0.09), now, 0.15);
 }
 
 let burning = false;

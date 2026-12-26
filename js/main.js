@@ -33,7 +33,7 @@ function paintResult() {
   $('distance').textContent = meters(result.d);
   $('note').textContent = result.bounced ? t('bounced') : '';
   // 6回分の成績。押すとその回を飛べる
-  $('log').innerHTML = FLIGHTS.map((_, i) => `<button class="${RANKS[best[i]]?.id || ''}" ${i === windNo ? 'aria-current="true"' : ''} aria-label="${t('wind', { n: i + 1 })}">${i + 1}</button>`).join('');
+  $('log').innerHTML = FLIGHTS.map((_, i) => `<button class="${RANKS[best[i]]?.id || ''}" ${i === windNo ? 'aria-current="true"' : ''} aria-label="${t('flight', { n: i + 1, m: FLIGHTS.length })}">${i + 1}</button>`).join('');
   [...$('log').children].forEach((b, i) => { b.onclick = () => { sound.unlock(); begin(i); }; });
   $('result').className = `sheet ${result.rank}`;
 }
@@ -81,7 +81,7 @@ function begin(index = windNo) {
   watchLeft = teach ? WATCH.first : WATCH.normal;
   clock = -watchLeft; // 0 で飛び立つ
   setMode('watch');
-  $('windNo').textContent = `${t('wind', { n: index + 1 })} / ${FLIGHTS.length}`;
+  $('windNo').textContent = t('flight', { n: index + 1, m: FLIGHTS.length });
   say('goal', 'watch');
   view.cut();
   document.activeElement?.blur?.();
@@ -178,16 +178,14 @@ function frame(now) {
   mark();
 }
 
-// 白い×印の真上に、残りの距離を書いた札を出す。画面の外なら端に寄せる
+// 残りの距離は画面の上に出す。×印の場所は、飛び立つ前だけ小さな▼で示す
 function mark() {
-  const on = mode === 'watch' || mode === 'fly', d = distanceToTarget(flight);
-  const { x, z } = course.target, at = on && view.project(x, 3, z);
-  show('mark', !!(on && at.front && (d > 14 || flight.y > 25)));
-  if ($('mark').hidden) return;
-  const text = t('toTarget', { d: meters(d, 0) });
-  if ($('mark').textContent !== text) $('mark').textContent = text;
-  const half = $('mark').offsetWidth / 2 + 8;
-  $('mark').style.transform = `translate(${Math.min(innerWidth - half, Math.max(half, at.x))}px, ${Math.min(innerHeight - 120, Math.max(130, at.y - 10))}px) translate(-50%, -100%)`;
+  if (mode !== 'watch' && mode !== 'fly') return;
+  const text = t('toTarget', { d: meters(distanceToTarget(flight), 0) });
+  if ($('far').textContent !== text) $('far').textContent = text;
+  const { x, z } = course.target, at = view.project(x, 3, z);
+  show('mark', mode === 'watch' && at.ok);
+  $('mark').style.transform = `translate(${at.x}px, ${at.y - 6}px) translate(-50%, -100%)`;
 }
 
 // 最初の1回だけ、低い気球と高い気球を順に指して流れを教える

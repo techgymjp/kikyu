@@ -1,6 +1,7 @@
 // 「今日の風」。日付だけから作るので、同じ日なら誰でも同じ風になる。
 // 自動操縦で実際に飛ばし、降りた場所を×印にするので、必ずたどり着ける。
 import { FLIGHT, STAGES } from './config.js';
+import { SEASONS } from './looks.js';
 import { courseFrom, newFlight, stepFlight, inRiver } from './sim.js';
 
 const HEIGHTS = { 1: [22, 62], 2: [16, 43, 74], 4: [10, 24, 40, 57, 80] };
@@ -28,6 +29,7 @@ export function dailyFlight(key) {
   const int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
   for (let i = 0; i < 5; i++) rnd();
   const names = Object.keys(STAGES), stage = names[int(0, names.length - 1)];
+  const look = SEASONS[stage][seed % 2]; // 風の決め方には影響しない
   const n = STAGES[stage].tops.length + 1;
   const winds = (side) => Array.from({ length: n }, (_, i) => ({
     dir: (i % 2 ? -side : side) * int(14, 48), // 隣り合う層は左右を逆にする
@@ -35,7 +37,7 @@ export function dailyFlight(key) {
   }));
   for (let tries = 0; tries < 500; tries++) {
     const side = rnd() < 0.5 ? -1 : 1;
-    const spec = { stage, winds: winds(side), target: { x: 0, z: 0 } };
+    const spec = { stage, look, winds: winds(side), target: { x: 0, z: 0 } };
     if (stage === 'dusk') spec.shift = { at: int(30, 38), over: 5, after: winds(-side) };
     if (stage === 'valley') spec.valley = { dir: 180 + int(-20, 20), speed: int(24, 30) / 10 };
     const secs = Array.from({ length: n }, () => int(0, n > 3 ? 12 : 20));

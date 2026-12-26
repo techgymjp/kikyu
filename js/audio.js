@@ -2,7 +2,7 @@
 import { compose } from './music.js';
 
 const RATE = 22050;
-let ctx, master, burner, gust, around = {}, music, tune, stage = 'paddy', loops = false, muted = false;
+let ctx, master, burner, gust, around = {}, music, tune, stage = 'paddy', look = '', loops = false, muted = false;
 const buf = {};
 try { muted = localStorage.getItem('kikyu.mute') === '1'; } catch {}
 
@@ -40,6 +40,8 @@ export async function prepare() {
   buf.gust = loop(3, (t) => { const w = noise(); a += (w - a) * 0.09; b += (a - b) * 0.09; return b * 3.2 * (0.75 + 0.25 * Math.sin(t * 2.1)); });
   // 川のせせらぎ
   buf.stream = loop(3.5, (t) => { const w = noise(); a += (w - a) * 0.35; b += (a - b) * 0.05; c += (w - c) * 0.02; return (a - b) * 0.32 * (0.8 + 0.2 * Math.sin(t * 7) * Math.sin(t * 2.3)) + c * 0.5; });
+  // 雨。さらさらした音に、ときどき粒の音
+  buf.rain = loop(3, () => { const w = noise(); a += (w - a) * 0.55; b += (a - b) * 0.12; return (a - b) * 0.3 + (noise() > 0.997 ? w * 0.35 : 0); });
   await pause();
   // 夕暮れの虫の声
   buf.insects = make(6, (d) => {
@@ -126,11 +128,11 @@ export function unlock() {
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
   if (!loops) {
     loops = true;
-    for (const n of ['birds', 'stream', 'insects']) around[n] = play(n, 0, true);
+    for (const n of ['birds', 'stream', 'insects', 'rain']) around[n] = play(n, 0, true);
     music = play('music', 0, true);
     tune = music.source;
     music.gain.setTargetAtTime(MUSIC, ctx.currentTime, 1.5); // ふわっと入る
-    setStage(stage);
+    setStage(stage, look);
     gust = play('gust', 0, true);
     setAir(0, 0);
     burner = play('burner', 0, true); // 先に鳴らしておき、焚いた瞬間に音量だけ上げる
@@ -139,17 +141,21 @@ export function unlock() {
 
 // 舞台の音。高く上がるほど地上の音は遠くなる。slip は気球と風の速さの差
 const MIX = { paddy: { birds: 0.11 }, river: { birds: 0.05, stream: 0.3 }, valley: { birds: 0.04, wind: 0.05 }, desert: { birds: 0.025, wind: 0.07 }, dusk: { insects: 0.12 } };
+// 季節と天気で変わるところ
+const SEASON = { rain: { rain: 0.34, stream: 0.3 }, snow: { wind: 0.05 }, winter: { wind: 0.05 } };
+const mix = () => SEASON[look] || MIX[stage];
 const MUSIC = 0.2; // BGMの音量。焚いている間は少し下げ、バーナーの音を立たせる
 const PACE = { paddy: 1, river: 1.03, valley: 0.944, desert: 0.944, dusk: 0.89 }; // 舞台ごとに曲の高さと速さを少し変える
-export function setStage(id) {
+export function setStage(id, season) {
   stage = id;
+  look = season;
   tune?.playbackRate.setTargetAtTime(PACE[id], ctx.currentTime, 0.4);
 }
 export function setAir(height, slip) {
   if (!gust) return;
   const near = 0.25 + 0.75 / (1 + (height / 30) ** 2), now = ctx.currentTime;
-  for (const n in around) around[n].gain.setTargetAtTime((MIX[stage][n] || 0) * near, now, 0.4);
-  gust.gain.setTargetAtTime(Math.min(0.5, slip * 0.09) + (MIX[stage].wind || 0) * near, now, 0.15);
+  for (const n in around) around[n].gain.setTargetAtTime((mix()[n] || 0) * near, now, 0.4);
+  gust.gain.setTargetAtTime(Math.min(0.5, slip * 0.09) + (mix().wind || 0) * near, now, 0.15);
 }
 
 let burning = false;

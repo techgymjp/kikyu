@@ -17,6 +17,7 @@
 <link rel="modulepreload" href="vendor/three.slim.js">
 <link rel="modulepreload" href="js/config.js">
 <link rel="modulepreload" href="js/sim.js">
+<link rel="modulepreload" href="js/looks.js">
 <link rel="modulepreload" href="js/scene.js">
 <link rel="modulepreload" href="js/daily.js">
 <link rel="modulepreload" href="js/radar.js">
@@ -24,6 +25,9 @@
 <link rel="modulepreload" href="js/audio.js">
 <link rel="modulepreload" href="js/music.js">
 <link rel="modulepreload" href="js/i18n.js">
+<link rel="modulepreload" href="js/ads.js">
+<link rel="modulepreload" href="js/ads-config.js">
+<link rel="modulepreload" href="js/build-info.js">
 </head>
 <body data-mode="title">
 <canvas id="view"></canvas>
@@ -62,6 +66,19 @@
   <button id="home" class="plain" data-t="home"></button>
 </section>
 
+<section id="pause" class="sheet" hidden>
+  <h2 data-t="paused"></h2>
+  <button id="resume" class="main" data-t="resume"></button>
+  <button id="pauseHome" class="plain" data-t="home"></button>
+</section>
+
+<section id="rewind" class="sheet" hidden>
+  <h2 data-t="rewind"></h2>
+  <button id="rewindGo" class="main" data-t="rewindGo"></button>
+  <button id="rewindNo" class="plain" data-t="rewindNo"></button>
+  <i id="rewindBar"></i>
+</section>
+
 <div id="photo" role="button" data-label="close" tabindex="0" hidden><canvas id="trackBig"></canvas></div>
 
 <section id="how" hidden>
@@ -79,6 +96,7 @@
     <ul id="table"></ul>
     <p data-t="howAgain"></p>
     <button id="howClose" class="main" data-t="close"></button>
+    <p id="appInfo" hidden><a id="privacy" target="_blank" rel="noopener" data-t="privacy"></a><button id="adSet" class="plain" data-t="adSet" hidden></button><span id="version"></span></p>
   </div>
 </section>
 <script type="module" src="js/main.js"></script>

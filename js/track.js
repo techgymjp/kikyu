@@ -1,5 +1,12 @@
 // 空から見た航跡の絵。結果画面の小さな絵と、シェアする大きな絵の両方に使う。
 const TONES = {
+  spring: { land: '#76894a', fields: ['#97b557', '#b9bcc6', '#a5c062', '#c9bcc0', '#88a84e'] },
+  autumn: { land: '#97844a', fields: ['#dcb552', '#cda347', '#e5c364', '#bb9f66', '#d6ac4a'] },
+  summer: { land: '#5f7f3c', fields: ['#69993f', '#5b8a37', '#7aa748', '#64933b', '#72a043'] },
+  rain: { land: '#5d7044', fields: ['#66904a', '#5a8341', '#99a5ab', '#739a52', '#608a45'] },
+  snow: { land: '#dde2e8', fields: ['#e6eaee', '#dadfe6', '#eef1f4', '#d5dae2', '#e2e6eb'] },
+  bloom: { land: '#b9ad70', fields: ['#c4b278', '#adae69', '#d08a5c', '#bcb06f', '#a3a862'] },
+  winter: { land: '#c0bcd6', fields: ['#cbc7de', '#bdb9d4', '#d5d1e6', '#b6b3cf', '#c6c2da'] },
   paddy: { land: '#6f7f42', fields: ['#8fa650', '#7d9645', '#a3ac55', '#b5a555', '#738c42'] },
   river: { land: '#7f9450', fields: ['#8fae5a', '#7f9f50', '#a8b660', '#b8b465', '#739449'] },
   valley: { land: '#c0a07a', fields: ['#c8a981', '#bf9f77', '#d0b38c', '#b99a72', '#c4a57d'] },
@@ -17,7 +24,7 @@ export function heightColor(y) {
 
 export function drawTrack(canvas, { trail, course, bag }, texts = null) {
   const g = canvas.getContext('2d'), w = canvas.width, h = canvas.height, unit = Math.min(w, h) / 100;
-  const tone = TONES[course.stage], T = course.target;
+  const tone = TONES[course.look] || TONES[course.stage], T = course.target;
   const foot = texts ? h * 0.2 : 0, H = h - foot; // 大きな絵は下に文字を入れる
   const xs = [T.x - 26, T.x + 26, ...trail.map((p) => p.x)], zs = [T.z - 26, T.z + 26, ...trail.map((p) => p.z)];
   const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);

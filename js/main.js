@@ -1,9 +1,11 @@
-import { FLIGHT, FLIGHTS, WATCH, SHIFT_NOTICE, RANKS, GAME_URL } from './config.js';
+import { FLIGHT, FLIGHTS, WATCH, SHIFT_NOTICE, RANKS, REWIND, GAME_URL } from './config.js';
 import { dailyFlight, dateKey } from './daily.js';
-import { courseFrom, makeCourse, newFlight, stepFlight, distanceToTarget, rankOf, guideAt, windAt, canDrop, dropBag } from './sim.js';
+import { courseFrom, makeCourse, newFlight, stepFlight, distanceToTarget, rankOf, guideAt, windAt, canDrop, dropBag, replay } from './sim.js';
 import { createScene } from './scene.js';
 import { drawTrack } from './track.js';
 import { drawRadar } from './radar.js';
+import * as ads from './ads.js';
+import './build-info.js';
 import * as sound from './audio.js';
 import { LANGS, t, setLang, getLang, detectLang, meters, speed } from './i18n.js';
 
@@ -31,6 +33,7 @@ function paintText() {
   document.title = [t('name'), t('sub')].filter(Boolean).join(': ');
   $('start').textContent = t(ready ? 'start' : 'loading');
   $('lang').value = getLang();
+  $('privacy').href = `https://techgym.jp/privacy-policy${getLang() === 'ja' ? '' : '-en'}/`;
   $('table').innerHTML = [['bull', 1], ['gold', 5], ['silver', 15], ['ok', 30]]
     .map(([k, d]) => `<li class="${k}"><b>${t(k)}</b><span>≤ ${meters(d, 0)}</span></li>`).join('');
   paintResult();
@@ -47,7 +50,7 @@ function paintResult() {
   // 押した瞬間にシェアできるよう、絵は先に用意しておく
   const mine = result;
   big.toBlob((b) => { if (b && result === mine) picture = new File([b], 'balloon.jpg', { type: 'image/jpeg' }); }, 'image/jpeg', 0.88);
-  $('note').textContent = result.bounced ? t('bounced') : '';
+  $('note').textContent = [result.bounced && t('bounced'), result.redo && t('redo')].filter(Boolean).join(' · ');
   $('bagLine').innerHTML = `<span>${t('bag')}</span>` + (result.bag ? `<b>${meters(result.bag.d)}</b><em class="${result.bag.rank}">${t(result.bag.rank)}</em>` : `<span>${t('bagNone')}</span>`);
   for (const id of ['again', 'next', 'log']) show(id, !day);
   show('dayLine', !!day);
@@ -55,7 +58,7 @@ function paintResult() {
   $('dayLine').textContent = day ? [`${t('daily')} ${shortDate(day)}`, result.streak > 1 && t('streak', { n: result.streak }), t('tomorrow')].filter(Boolean).join(' · ') : '';
   // 10回分の成績。丸の色が着陸、下の点が砂袋。押すとその回を飛べる
   $('log').innerHTML = FLIGHTS.map((_, i) => `<button class="${RANKS[best[i]]?.id || ''}" ${i === windNo ? 'aria-current="true"' : ''} aria-label="${t('flight', { n: i + 1, m: FLIGHTS.length })}">${i + 1}<i class="${RANKS[bestBag[i]]?.id || ''}"></i></button>`).join('');
-  [...$('log').children].forEach((b, i) => { b.onclick = () => { sound.unlock(); begin(i); }; });
+  [...$('log').children].forEach((b, i) => { b.onclick = () => { sound.unlock(); afterAd(() => begin(i)); }; });
   $('result').className = `sheet ${result.rank}`;
 }
 $('lang').innerHTML = LANGS.map((l) => `<option value="${l.id}">${l.label}</option>`).join('');
@@ -71,6 +74,9 @@ let day = '';
 let picture = null; // シェアする航跡の絵
 let bounced = 0, bagSeen = 0; // bagSeen: 砂袋が落ちた時刻
 let novice = false; // まだ一度も成功していない人
+let log = [], bagAt = -1; // 1きざみごとの操作の記録。巻き戻しに使う
+let offer = false, redo = false, oldBag; // 巻き戻しの案内を出すか、もう使ったか
+let paused = false, freeze = 0; // freeze: 再開の直前に止めておく秒数
 let held = false, prev = { x: 0, y: 0, z: 0 };
 const view = createScene($('view'), mobile);
 
@@ -82,6 +88,9 @@ function setMode(m) {
   show('hud', m === 'watch' || m === 'fly');
   show('result', false);
   show('photo', false);
+  show('pause', false);
+  show('rewind', false);
+  paused = false;
 }
 
 // 大きな1行と、必要なら小さな補足
@@ -97,7 +106,7 @@ const shortDate = (key) => `${Number(key.slice(5, 7))}/${Number(key.slice(8))}`;
 const daily = () => { try { return JSON.parse(store.get('daily')) || {}; } catch { return {}; } };
 function openDaily() {
   const key = dateKey(), old = daily();
-  if (old.date !== key) { begin(0, key); return; }
+  if (old.date !== key) { afterAd(() => begin(0, key)); return; }
   // もう飛んだ日は、その結果をもう一度見せる
   begin(0, key);
   Object.assign(flight, old.flight, { landed: true });
@@ -114,7 +123,8 @@ function keepDaily() {
   const old = daily(), y = new Date(`${day}T12:00:00`);
   y.setDate(y.getDate() - 1);
   const { x, z, bag, wet, bounces } = flight, r = (v) => Math.round(v * 10) / 10;
-  result.streak = old.date === dateKey(y) ? (old.streak || 1) + 1 : 1;
+  if (old.date === day) result.streak = old.streak; // 巻き戻して降り直したとき
+  else result.streak = old.date === dateKey(y) ? (old.streak || 1) + 1 : 1;
   store.set('daily', JSON.stringify({ date: day, streak: result.streak, result, flight: { x, y: 0, z, bag, wet, bounces }, trail: flight.trail.map((q) => [r(q.x), r(q.y), r(q.z)]) }));
 }
 
@@ -123,12 +133,16 @@ function begin(index = windNo, today = '') {
   windNo = index;
   day = today;
   course = today ? courseFrom(dailyFlight(today).spec) : makeCourse(index);
-  view.setStage(course.stage);
-  sound.setStage(course.stage);
+  view.setStage(course.stage, course.look);
+  sound.setStage(course.stage, course.look);
   picture = null;
   bounced = 0;
   bagSeen = 0;
   flight = newFlight(course);
+  log = [];
+  bagAt = -1;
+  offer = redo = false;
+  freeze = 0;
   prev = { x: 0, y: 0, z: 0 };
   carry = 0;
   held = false;
@@ -151,7 +165,8 @@ function bagScore() {
   return { d, rank: rankOf(d, b.wet) };
 }
 function drop() {
-  if (mode !== 'fly' || !dropBag(flight)) return;
+  if (mode !== 'fly' || paused || freeze > 0 || !dropBag(flight)) return;
+  bagAt = log.length;
   sound.unlock();
   show('drop', false);
 }
@@ -160,7 +175,9 @@ function finish() {
   const d = distanceToTarget(flight);
   // 表示と判定が食い違わないよう、表示と同じ桁にしてから判定する
   const shown = Math.round(d * 10) / 10;
-  result = { d: shown, rank: rankOf(shown, flight.wet), bounced: flight.bounces > 0 && !flight.wet, bag: bagScore() };
+  result = { d: shown, rank: rankOf(shown, flight.wet), bounced: flight.bounces > 0 && !flight.wet, bag: bagScore(), redo };
+  offer = !redo && (result.rank === 'miss' || result.rank === 'river') && ads.rewardReady();
+  oldBag = bestBag[windNo];
   const good = RANKS.findIndex((r) => r.id === result.rank);
   if (!day && good >= 0 && !(best[windNo] <= good)) { best[windNo] = good; store.set('best', JSON.stringify(best)); }
   mode = 'land';
@@ -179,12 +196,58 @@ function finish() {
   paintResult();
 }
 
+// ---- 広告を見て、着陸の少し前へ戻る（アプリのみ。1回の飛行に1度だけ）
+async function rewind() {
+  if (busy || !offer) return;
+  busy = true;
+  const seen = await ads.showRewarded();
+  busy = false;
+  offer = false;
+  show('rewind', false);
+  if (!seen) return; // 最後まで見なければ、そのまま結果へ
+  if (!day) { bestBag[windNo] = oldBag; store.set('bag', JSON.stringify(bestBag)); } // さっきの成績は取り消す
+  const until = Math.max(0, log.length - Math.round(REWIND.back / FLIGHT.step));
+  if (bagAt >= until) bagAt = -1;
+  flight = replay(course, log, until, bagAt);
+  log.length = until;
+  redo = true;
+  result = null;
+  picture = null;
+  clock = until * FLIGHT.step;
+  carry = 0;
+  bounced = flight.bounces;
+  bagSeen = flight.bag?.down ? -9 : 0;
+  prev = { x: flight.x, y: flight.y, z: flight.z };
+  setMode('fly');
+  say('steer');
+  freeze = 1.5;
+  view.cut();
+}
+
+// ---- 一時停止（アプリのみ。戻るボタンか、別のアプリへ移ったとき）
+function pause() {
+  if (paused || (mode !== 'watch' && mode !== 'fly')) return;
+  release();
+  paused = true;
+  sound.setAir(0, 0);
+  show('pause', true);
+}
+function resume() { afterAd(() => { paused = false; show('pause', false); freeze = 1; }); }
+
+// 全画面広告を出してから進む。Web 版ではすぐ進む
+let busy = false;
+async function afterAd(next) {
+  if (busy) return;
+  if (ads.native) { busy = true; try { await ads.showInterstitial(); } finally { busy = false; } }
+  next();
+}
+
 // ---- 毎フレーム
 let last = 0, slow = 0, seen = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   // タイトルと結果は動きが少ないので、スマホでは半分の回数で描く
-  const idle = mode === 'title' || (mode === 'land' && landTime > 2.5);
+  const idle = paused || mode === 'title' || (mode === 'land' && landTime > 2.5);
   if (mobile && idle && now - last < 30) return;
   const raw = (now - last) / 1000;
   last = now;
@@ -196,7 +259,11 @@ function frame(now) {
     if (seen >= 60) { if (slow > 25) view.lighter(); seen = slow = 0; }
   }
 
-  if (mode === 'watch') {
+  if (paused) {
+    // 止めておく
+  } else if (freeze > 0) {
+    freeze -= dt;
+  } else if (mode === 'watch') {
     clock += dt;
     watchLeft -= dt;
     if (watchLeft <= 0) {
@@ -212,6 +279,7 @@ function frame(now) {
     while (carry >= FLIGHT.step && !flight.landed) {
       carry -= FLIGHT.step;
       prev = { x: flight.x, y: flight.y, z: flight.z };
+      log.push(held);
       stepFlight(flight, held);
       clock += FLIGHT.step;
       if (flight.bounces > bounced) { bounced = flight.bounces; sound.thud(); }
@@ -236,8 +304,14 @@ function frame(now) {
   } else {
     clock += dt;
     if (mode === 'land') {
-      landTime += dt;
-      if (landTime > 1.3 && $('result').hidden) { show('result', true); if (pc) $(day ? 'share' : 'again').focus({ preventScroll: true }); }
+      if (!busy) landTime += dt;
+      if (offer && landTime > REWIND.wait) {
+        show('rewind', true);
+        const left = 1 - (landTime - REWIND.wait) / REWIND.ask;
+        $('rewindBar').style.transform = `scaleX(${Math.max(0, left)})`;
+        if (left <= 0) { offer = false; show('rewind', false); }
+      }
+      if (!offer && landTime > 1.3 && $('result').hidden) { show('result', true); if (pc) $(day ? 'share' : 'again').focus({ preventScroll: true }); }
     }
   }
 
@@ -252,11 +326,13 @@ function frame(now) {
   const heat = mode === 'fly' && flight.heat[flight.tick % flight.heat.length];
   view.draw({
     p, target: course.target, guides, mode, time: now / 1000, dt,
-    burning: mode === 'title' ? (clock % 7) < 1.1 : held && mode === 'fly',
-    heat, bag: mode === 'title' ? null : flight.bag, wind: windAt(course, 8, clock, course.target.z), cheer: mode === 'land' && result?.rank === 'bull' && landTime < 8,
+    burning: mode === 'title' ? (clock % 7) < 1.1 : held && mode === 'fly' && freeze <= 0,
+    heat, bag: mode === 'title' ? null : flight.bag, wind: windAt(course, 8, clock, course.target.z), here: windAt(course, p.y, clock, p.z), high: windAt(course, 100, clock), still: paused || freeze > 0, cheer: mode === 'land' && result?.rank === 'bull' && landTime < 8,
   });
   tips(guides);
   mark();
+  // バナーはタイトル（遊び方）、一時停止、結果だけ。飛んでいる間は出さない
+  ads.setBanner(mode === 'title' || paused || !$('result').hidden);
 }
 
 // 残りの距離と、いまの高さの風の強さを画面の上に出す。向きと×印の方角はレーダーで示す。×印の場所は、飛び立つ前だけ小さな▼で示す
@@ -292,7 +368,7 @@ function tips(guides) {
 const pressing = new Set();
 function press(id, on) {
   on ? pressing.add(id) : pressing.delete(id);
-  held = mode === 'fly' && pressing.size > 0;
+  held = mode === 'fly' && !paused && pressing.size > 0;
 }
 $('view').addEventListener('pointerdown', (e) => {
   if (e.button) return;
@@ -304,7 +380,7 @@ for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) addEventL
 addEventListener('keydown', (e) => {
   if (e.code === 'Space' && (mode === 'watch' || mode === 'fly')) { e.preventDefault(); sound.unlock(); press('key', true); }
   if (e.code === 'KeyD' && !e.repeat) drop();
-  if (e.code === 'KeyR' && mode !== 'title' && !day && !e.repeat) begin();
+  if (e.code === 'KeyR' && mode !== 'title' && !day && !paused && !e.repeat) afterAd(() => begin());
   if (e.code === 'Escape') { show('how', false); show('photo', false); }
 });
 addEventListener('keyup', (e) => {
@@ -317,16 +393,43 @@ const release = () => { pressing.clear(); held = false; sound.setBurner(false); 
 addEventListener('blur', release);
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('resize', view.resize);
-document.addEventListener('visibilitychange', () => { release(); sound.sleep(document.hidden); });
+document.addEventListener('visibilitychange', () => {
+  release();
+  sound.sleep(document.hidden || ads.isShowing());
+  if (ads.native && document.hidden && !ads.isShowing()) pause();
+});
 
 const click = (id, fn) => { $(id).onclick = () => { sound.unlock(); fn(); }; };
-click('start', () => ready && begin(0));
-click('howOpen', () => show('how', true));
-click('howClose', () => show('how', false));
-click('again', () => begin());
+click('start', () => ready && afterAd(() => begin(0)));
+click('howOpen', () => { show('adSet', ads.needsPrivacyOptions()); show('how', true); });
+const closeHow = () => afterAd(() => show('how', false));
+click('howClose', closeHow);
+click('again', () => afterAd(() => begin()));
 click('daily', () => ready && openDaily());
-click('next', () => begin((windNo + 1) % FLIGHTS.length));
-click('home', () => { begin(0); flight = newFlight(course); result = null; setMode('title'); view.cut(); });
+click('next', () => afterAd(() => begin((windNo + 1) % FLIGHTS.length)));
+const goHome = () => afterAd(() => { begin(0); flight = newFlight(course); result = null; setMode('title'); view.cut(); });
+click('home', goHome);
+click('pauseHome', goHome);
+click('resume', resume);
+click('rewindGo', rewind);
+const skipRewind = () => { if (!busy) { offer = false; show('rewind', false); } };
+click('rewindNo', skipRewind);
+click('adSet', ads.showPrivacyOptions);
+if (ads.native) {
+  document.documentElement.classList.add('app');
+  show('appInfo', true);
+  $('version').textContent = window.APP_VERSION;
+  // Android の戻るボタン
+  ads.plugins.App?.addListener('backButton', () => {
+    if (busy) return;
+    if (!$('photo').hidden) show('photo', false);
+    else if (!$('how').hidden) closeHow();
+    else if (paused) resume();
+    else if (mode === 'watch' || mode === 'fly') pause();
+    else if (!$('rewind').hidden) skipRewind();
+    else if (mode === 'title' || !$('result').hidden) ads.plugins.App.exitApp();
+  });
+}
 const paintMute = () => { $('mute').classList.toggle('off', sound.isMuted()); $('mute').setAttribute('aria-pressed', String(!sound.isMuted())); };
 // 離すのを待たず、触れた瞬間に落とす
 $('drop').addEventListener('pointerdown', (e) => { e.preventDefault(); drop(); });
@@ -337,7 +440,8 @@ click('mute', () => { sound.toggleMute(); paintMute(); });
 paintMute();
 
 click('share', async () => {
-  const text = `${day ? `${t('daily')} ${shortDate(day)}: ` : ''}${t(result.rank === 'miss' || result.rank === 'river' ? 'postMiss' : 'post', { d: meters(result.d) })}${result.bag && !result.bag.wet ? ` ${t('bag')}: ${meters(result.bag.d)}` : ''} #techgym`.replace(/[\u2060\u2066\u2069]/g, '');
+  const text = `${day ? `${t('daily')} ${shortDate(day)}: ` : ''}${t(result.rank === 'miss' || result.rank === 'river' ? 'postMiss' : 'post', { d: meters(result.d) })}${result.bag && !result.bag.wet ? ` ${t('bag')}: ${meters(result.bag.d)}` : ''}${result.redo ? ` (${t('redo')})` : ''} #techgym`.replace(/[\u2060\u2066\u2069]/g, '');
+  if (ads.plugins.Share) { ads.plugins.Share.share({ text: `${text} ${GAME_URL}` }).catch(() => {}); return; }
   if (picture && navigator.canShare?.({ files: [picture] })) {
     try { await navigator.share({ text: `${text} ${GAME_URL}`, files: [picture] }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
@@ -358,5 +462,4 @@ sound.prepare().catch(() => {}).then(() => {
   $('start').textContent = t('start');
 });
 
-// 動作確認用
-window.__kikyu = { view, begin, dailyFlight, dateKey, skip(sec) { flight.tick += Math.round(sec / FLIGHT.step); clock += sec; }, get flight() { return flight; }, get mode() { return mode; }, press };
+window.__kikyu = { get log() { return log; }, get paused() { return paused; }, view, course: () => course, begin, dailyFlight, dateKey, skip(sec) { flight.tick += Math.round(sec / FLIGHT.step); clock += sec; }, get flight() { return flight; }, get mode() { return mode; }, press }; // @web-only 動作確認用

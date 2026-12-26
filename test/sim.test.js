@@ -103,3 +103,20 @@ test('今日の風: 1年分すべて、同じ日付なら同じで、×印へた
   console.log('舞台の出方', seen);
   assert.equal(Object.keys(seen).length, 5);
 });
+
+test('巻き戻し: 同じ操作を飛ばし直すと、途中の場所も砂袋もぴったり同じ', async () => {
+  const { replay } = await import('../js/sim.js');
+  for (const i of [2, 4, 8]) {
+    const course = makeCourse(i), a = newFlight(course), log = [], at = [];
+    while (!a.landed && log.length < 60 * 200) {
+      if (log.length === 1300) dropBag(a);
+      log.push(a.tick < 900 || a.tick % 400 < 60);
+      stepFlight(a, log.at(-1));
+      at.push([a.x, a.y, a.z, a.bag?.x]);
+    }
+    const until = log.length - 1200, b = replay(course, log, until, 1300);
+    assert.deepEqual([b.x, b.y, b.z, b.bag?.x], at[until - 1]);
+    for (let k = until; k < log.length; k++) stepFlight(b, log[k]);
+    assert.deepEqual([b.x, b.z, b.landed], [a.x, a.z, a.landed]);
+  }
+});

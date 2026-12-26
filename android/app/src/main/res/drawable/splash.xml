@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 起動画面。朝の空の色に、気球を1つ置く -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:angle="270" android:startColor="#6d86b8" android:centerColor="#d9b3bd" android:endColor="#f3c3a4" />
+        </shape>
+    </item>
+    <item>
+        <bitmap android:gravity="center" android:src="@drawable/splash_balloon" />
+    </item>
+</layer-list>

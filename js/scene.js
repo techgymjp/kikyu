@@ -1,25 +1,8 @@
 // 見た目。計算結果（sim.js）を写すだけで、結果には影響しない。
 import * as THREE from '../vendor/three.slim.js';
-import { GUIDES, STAGES } from './config.js';
+import { FLIGHTS, GUIDES, STAGES } from './config.js';
+import { LOOK } from './looks.js';
 
-// 舞台ごとの色と、空・光
-const LOOK = {
-  paddy: { fog: 0xe9cdb8, land: 0x6f7548, hemi: [0xd6defa, 0x9a7a58, 2.0], light: [0xffd3a0, 2.7, -0.8, 0.75, 0.55],
-    sky: [[0, '#3f679c'], [0.4, '#6f8fb8'], [0.66, '#b3aebb'], [0.82, '#e3b8a6'], [0.93, '#f3cda6'], [1, '#eccfb8']],
-    clouds: ['244,222,222', '255,214,184'], sun: [-330, 215], hills: [0xa58f9f, 0x7f7a86, 0x62694f] },
-  river: { fog: 0xd9dcdc, land: 0x74804a, hemi: [0xdfeaff, 0x8a8260, 2.2], light: [0xfff0d2, 2.7, -0.7, 0.9, 0.45],
-    sky: [[0, '#2f6bad'], [0.4, '#5f97cc'], [0.7, '#9fc1dc'], [0.88, '#d3dde0'], [1, '#e2dfd6']],
-    clouds: ['255,255,255', '255,246,232'], sun: [-420, 420], hills: [0x8b9fb5, 0x66809a, 0x55714f] },
-  valley: { fog: 0xecd3bd, land: 0xb99b74, hemi: [0xdfe0f4, 0xb08a66, 2.1], light: [0xffdcb0, 2.7, -0.8, 0.7, 0.5],
-    sky: [[0, '#4a74ad'], [0.4, '#86a3c8'], [0.68, '#cdbfc6'], [0.85, '#efcdb4'], [1, '#f0d8be']],
-    clouds: ['250,232,226', '255,226,200'], sun: [-380, 260], hills: [0xb99a94, 0xa9877a, 0xa88a68] },
-  desert: { fog: 0xecdcbc, land: 0xcfae78, hemi: [0xe6ecff, 0xc09a68, 2.1], light: [0xfff0cf, 2.8, -0.65, 0.95, 0.4],
-    sky: [[0, '#2f73b8'], [0.45, '#6ba3d2'], [0.75, '#b9cfd4'], [0.92, '#e8dcc0'], [1, '#ecdfc2']],
-    clouds: ['255,255,255', '255,248,230'], sun: [-420, 520], hills: [0xc9a886, 0xc09a70, 0xc4a06c] },
-  dusk: { fog: 0xd99a78, land: 0x8a7440, hemi: [0xd6cbe6, 0xa87850, 2.5], light: [0xffa866, 2.9, -0.85, 0.5, 0.4],
-    sky: [[0, '#27305f'], [0.35, '#54477f'], [0.6, '#99597f'], [0.78, '#dd7f62'], [0.92, '#f7ad5e'], [1, '#f0b07a']],
-    clouds: ['214,150,170', '255,170,110'], sun: [-300, 120], hills: [0x7d5574, 0x5d4463, 0x4f4336] },
-};
 const { sin, cos, PI, min, max, hypot, atan2 } = Math;
 const clamp = (v, a, b) => min(b, max(a, v));
 const smooth = (v, a, b) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -49,6 +32,14 @@ class Baker {
       this.pos.push(x, y, z); this.nor.push(0, 1, 0); this.col.push(c.r, c.g, c.b);
       this.uv.push(uvScale ? x * uvScale : 0, uvScale ? z * uvScale : 0);
     }
+  }
+  // 上を向いた面に雪を積もらせる
+  snow(amount, from = 0.12) {
+    for (let i = 0; i < this.nor.length; i += 3) {
+      const k = amount * smooth(this.nor[i + 1], from, from + 0.45);
+      [0.93, 0.95, 0.99].forEach((w, c) => { this.col[i + c] += (w - this.col[i + c]) * k; });
+    }
+    return this;
   }
   geometry() {
     const g = new THREE.BufferGeometry();
@@ -185,9 +176,9 @@ export function createScene(canvas, mobile) {
   grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
   grain.anisotropy = mobile ? 2 : 8;
 
-  function buildWorld(id) {
-  rnd = randomizer(20261226 + id.charCodeAt(0) * 977); // 何度作り直しても同じ景色にする
-  const look = LOOK[id], river = STAGES[id].river;
+  function buildWorld(id, lookId) {
+  rnd = randomizer(20261226 + (id.charCodeAt(0) + lookId.charCodeAt(1)) * 977); // 何度作り直しても同じ景色にする
+  const look = LOOK[lookId], river = STAGES[id].river;
   const bank = (x) => river.z + river.wave * sin(x / river.length); // 川の真ん中
   const near = new THREE.Group();
   // 空。色の移り変わりと、横にたなびく雲
@@ -196,8 +187,23 @@ export function createScene(canvas, mobile) {
     const f = g.createLinearGradient(0, 0, 0, s / 2);
     for (const [k, c] of look.sky) f.addColorStop(k, c);
     g.fillStyle = f; g.fillRect(0, 0, s, s);
-    for (let i = 0; i < 90; i++) {
-      const cx = rnd() * s, cy = s * (0.2 + rnd() * 0.25), len = 40 + rnd() * 130, low = cy / (s / 2);
+    for (let i = 0; i < (look.stars || 0); i++) { // 早い星。上ほど多い
+      const y = rnd() ** 1.6 * s * 0.4;
+      g.fillStyle = `rgba(255,250,235,${(0.35 + rnd() * 0.6) * (1 - y / (s * 0.42))})`; g.fillRect(rnd() * s, y, 1, 1);
+    }
+    for (let i = 0; i < (look.tower || 0); i++) { // 入道雲。地平線から湧き上がる
+      const cx = ((i + rnd() * 0.7) / look.tower) * s, w = 34 + rnd() * 40, h = 34 + rnd() * 62, base = s * 0.492;
+      for (let k = 0; k < 70; k++) {
+        const u = rnd(), r = (1 - u * 0.55) * (7 + rnd() * 10), x = cx + (rnd() - 0.5) * w * 2 * (1 - u * 0.62), y = base - u * h;
+        for (const wrap of [-s, 0, s]) {
+          const c = g.createRadialGradient(x + wrap - r * 0.3, y - r * 0.35, 0, x + wrap, y, r);
+          c.addColorStop(0, 'rgba(255,255,255,.62)'); c.addColorStop(0.6, `rgba(${u < 0.3 ? '214,226,238' : '246,250,253'},.42)`); c.addColorStop(1, 'rgba(226,236,244,0)');
+          g.fillStyle = c; g.fillRect(x + wrap - r, y - r, r * 2, r * 2);
+        }
+      }
+    }
+    for (let i = 0; i < 90 * (look.heavy || 1); i++) {
+      const cx = rnd() * s, cy = s * ((look.heavy ? 0.1 : 0.2) + rnd() * (look.heavy ? 0.36 : 0.25)), len = 40 + rnd() * 130, low = cy / (s / 2);
       for (let k = 0; k < 14; k++) {
         const x = cx + (rnd() - 0.5) * len, y = cy + (rnd() - 0.5) * 5, w = 14 + rnd() * 34;
         for (const wrap of [-s, 0, s]) {
@@ -218,8 +224,11 @@ export function createScene(canvas, mobile) {
     g.fillStyle = r; g.fillRect(0, 0, s, s);
   });
   const sun = new THREE.Mesh(new THREE.PlaneGeometry(1300, 1300), new THREE.MeshBasicMaterial({ map: glow, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-  sun.position.set(...look.sun, -1500);
-  far.add(sun);
+  if (look.sun) { // 雨の日は出さない。雪の日は薄日
+    sun.position.set(look.sun[0], look.sun[1], -1500);
+    if (look.sun[2]) sun.material.color.set(look.sun[2]);
+    far.add(sun);
+  }
 
   // 遠い山なみ。ふもとは朝もやに溶ける
   const hillV = [], hillC = [], haze = new THREE.Color(look.fog);
@@ -259,10 +268,10 @@ export function createScene(canvas, mobile) {
   const land = new Baker(), dirt = new Baker(), rough = new Baker();
   land.quad(-1500, -1500, 1500, 1500, -0.4, look.land, 1 / 40);
   const trees = [], houses = [];
-  const greens = [0x7f9a45, 0x748f40, 0x8ea24b, 0xa89a4c, 0x688340, 0x98a552, 0xb3a558];
+  const greens = look.greens;
   const W = 34, D = 24;
   if (id === 'valley' || id === 'desert') { // 乾いた土。ゆるい色むら
-    const [c1, c2, c3] = (id === 'valley' ? [0xc4a47c, 0xd6b892, 0xa8906a] : [0xd8b67e, 0xe6c994, 0xc49f68]).map((c) => new THREE.Color(c)), cell = 20;
+    const [c1, c2, c3] = look.ground.map((c) => new THREE.Color(c)), cell = 20;
     const tone = (x, z) => c1.clone().lerp(c2, 0.5 + 0.5 * sin(x / 41 + 2 * sin(z / 53))).lerp(c3, (0.5 + 0.5 * sin(z / 31 + x / 71)) * 0.55);
     for (let ix = -22; ix < 22; ix++) for (let iz = -32; iz < 8; iz++) for (const [a1, b1] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) {
       const x = (ix + a1) * cell, z = (iz + b1) * cell, q = tone(x, z);
@@ -270,7 +279,7 @@ export function createScene(canvas, mobile) {
     }
     for (let i = 0; i < (id === 'valley' ? 26 : 60); i++) trees.push([(rnd() > 0.5 ? 1 : -1) * (52 + rnd() * 260), 70 - rnd() * 560, 0.5 + rnd() * 0.7]);
   } else if (id === 'dusk') { // 草原。穂の色むらがゆるやかに続く
-    const n = 44, a = new THREE.Color(0xa3924a), b = new THREE.Color(0xd1b266), c = new THREE.Color(0x76854a), cell = 20;
+    const n = 44, [a, b, c] = look.ground.map((q) => new THREE.Color(q)), cell = 20;
     const tone = (x, z) => { const k = 0.5 + 0.5 * sin(x / 47 + 2 * sin(z / 61)), m = 0.5 + 0.5 * sin(z / 39 + x / 83); return a.clone().lerp(b, k).lerp(c, m * 0.6); };
     for (let ix = -n / 2; ix < n / 2; ix++) for (let iz = -32; iz < 8; iz++) { // 角ごとに色を変え、ます目が見えないようにする
       for (const [a1, b1] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) { const x = (ix + a1) * cell, z = (iz + b1) * cell, q = tone(x, z); rough.pos.push(x, 0, z); rough.nor.push(0, 1, 0); rough.col.push(q.r, q.g, q.b); rough.uv.push(x / 16, z / 16); }
@@ -292,12 +301,14 @@ export function createScene(canvas, mobile) {
     if (way && r < 0.1) { for (let k = 0; k < 7; k++) trees.push([x + 4 + rnd() * (W - 8), z + 3 + rnd() * (D - 6), 0.8 + rnd()]); continue; }
     const x0 = x + (road(ix, 1) ? 3.4 : 0.8), x1 = x + W - (road(ix + 1, 1) ? 3.4 : 0.8);
     const z0 = z + (road(iz, 0) ? 3 : 0.6), z1 = z + D - (road(iz + 1, 0) ? 3 : 0.6);
-    const wet = r > 0.88; // 水を張った田は、朝の空を映す
-    const c = new THREE.Color(wet ? (r > 0.94 ? 0xcdb9ae : 0xaeb0b8) : greens[Math.floor(rnd() * greens.length)]);
+    const wet = r > 1 - look.wet; // 水を張った田は、朝の空を映す
+    const c = new THREE.Color(wet ? look.water[Math.floor(r * 997) % look.water.length] : greens[Math.floor(rnd() * greens.length)]);
     if (!wet) c.multiplyScalar(0.9 + rnd() * 0.25);
-    land.quad(x0, z0, x1, z1, 0, c, wet ? 0 : 1 / 8);
+    land.quad(x0, z0, x1, z1, 0, c, wet && look.wet < 0.2 ? 0 : 1 / 8); // 春と梅雨の水田には、植えたばかりの苗が並ぶ
   }
   }
+  // 桜やいちょうの並木
+  if (look.row) for (let z = 40; z > -330; z -= 13) for (const side of [-1, 1]) trees.push([side * (70 + rnd() * 3), z, 1.05 + rnd() * 0.35, look.row[Math.floor(rnd() * look.row.length)]]);
   if (river) { // 川と、両岸の石の川原
     const strip = (from, to, y, color) => {
       for (let x = -900; x < 900; x += 15) {
@@ -319,9 +330,18 @@ export function createScene(canvas, mobile) {
       const z = bank(px) + k * river.half;
       water.pos.push(px, 0.55, z); water.nor.push(0, 1, 0); water.col.push(1, 1, 1); water.uv.push(px / 60, k * 0.35);
     }
-    near.add(new THREE.Mesh(water.geometry(), new THREE.MeshBasicMaterial({ map: shine })));
+    near.add(new THREE.Mesh(water.geometry(), new THREE.MeshBasicMaterial({ map: shine, color: look.river || 0xffffff })));
     near.userData.shine = shine;
   }
+  if (look.flowers) { // 群れて咲く花
+    const bed = new Baker();
+    for (let i = 0; i < 62; i++) {
+      const cx = (rnd() - 0.5) * 330, cz = 50 - rnd() * 400, c = look.flowers[Math.floor(rnd() * look.flowers.length)], size = 7 + rnd() * 15;
+      for (let k = 0; k < 46; k++) { const a = rnd() * 7, d = Math.sqrt(rnd()) * size, x = cx + cos(a) * d * 1.7, z = cz + sin(a) * d, q = 0.3 + rnd() * 0.45; bed.quad(x - q, z - q, x + q, z + q, 0.25, new THREE.Color(c).multiplyScalar(0.85 + rnd() * 0.3), 0); }
+    }
+    near.add(new THREE.Mesh(bed.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true })));
+  }
+  if (look.white) dirt.snow(look.white * 0.6);
   const uv0 = land.uv; for (let i = 0; i < uv0.length; i += 2) if (!uv0[i] && !uv0[i + 1]) uv0[i] = uv0[i + 1] = 0.01;
   near.add(new THREE.Mesh(land.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, map: crop })));
   if (rough.pos.length) near.add(new THREE.Mesh(rough.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, map: grain })));
@@ -345,7 +365,7 @@ export function createScene(canvas, mobile) {
       if (rnd() < 0.35) rock(side * (56 + rnd() * 10), z, 7 + rnd() * 8, 2.6 + rnd() * 1.6);
     }
     for (let i = 0; i < 24; i++) rock((rnd() > 0.5 ? 1 : -1) * (60 + rnd() * 240), 40 - rnd() * 140, 6 + rnd() * 14, 3 + rnd() * 4);
-    near.add(new THREE.Mesh(rocks.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true })));
+    near.add(new THREE.Mesh((look.white ? rocks.snow(look.white, -0.12) : rocks).geometry(), new THREE.MeshLambertMaterial({ vertexColors: true })));
   }
   if (id === 'desert') { // 日干しれんがの町。丸屋根と塔が混じる
     const walls = new Baker(), mud = [0xe2c296, 0xd6b083, 0xecd3ab, 0xcfa577];
@@ -383,7 +403,7 @@ export function createScene(canvas, mobile) {
     put(new THREE.BoxGeometry(4.6, 2.5, 4.4), 0xd4c7b2, 7.6, 1.25, 1.2);
     put(roof(6, 5.8, 1.6), t, 7.6, 3.3, 1.2);
   }
-  if (houses.length) near.add(new THREE.Mesh(town.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+  if (houses.length) near.add(new THREE.Mesh((look.white ? town.snow(look.white) : town).geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
 
   // 木。いくつかの葉のかたまりを重ね、下を暗くする
   const leaf = new Baker(), palm = id === 'desert';
@@ -400,10 +420,13 @@ export function createScene(canvas, mobile) {
     leaf.add(g, (q, i) => new THREE.Color(1, 1, 1).multiplyScalar(clamp(0.35 + q.attributes.position.getY(i) / 6.5, 0.4, 1.1)), at(x, y, z));
   }
   if (!palm) leaf.add(new THREE.CylinderGeometry(0.22, 0.34, 2, 5), 0x6b5140, at(0, 0.9, 0));
+  // 遠くの木から間引く。並木は残す
+  trees.sort((a, b) => (a[3] ? 0 : Math.abs(a[0])) - (b[3] ? 0 : Math.abs(b[0])));
+  trees.length = min(trees.length, 190);
   const wood = new THREE.InstancedMesh(leaf.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true }), trees.length);
-  trees.forEach(([x, z, s], i) => {
+  trees.forEach(([x, z, s, own], i) => {
     wood.setMatrixAt(i, at(x, 0, z, i * 2.1, s, s * (0.9 + (i % 5) * 0.09), s));
-    wood.setColorAt(i, new THREE.Color([0x66793f, 0x56703c, 0x7a8344, 0x4c6540][i % 4]));
+    wood.setColorAt(i, new THREE.Color(own || (palm ? [0x66793f, 0x56703c, 0x7a8344, 0x4c6540] : look.trees)[i % (palm ? 4 : look.trees.length)]));
   });
   near.add(wood);
 
@@ -412,23 +435,26 @@ export function createScene(canvas, mobile) {
   return { far, near, wood, count: trees.length };
   }
   let world = null, worldId = '', field = null;
-  function setStage(id) {
-    if (id === worldId) return;
+  function setStage(id, lookId) {
+    if (lookId === worldId) return;
     if (world) for (const g of [world.far, world.near]) { // スマホの記憶を使いすぎないよう、前の舞台は片付ける
       g.traverse((o) => { o.geometry?.dispose(); if (o.material) { if (o.material.map && o.material.map !== grain) o.material.map.dispose(); o.material.dispose(); } });
       scene.remove(g);
     }
-    world = buildWorld(id); worldId = id;
+    world = buildWorld(id, lookId); worldId = lookId;
     world.far.visible = world.near.visible = true;
-    if (field) field.material.color.set({ valley: 0xffe2b8, desert: 0xffe6b0 }[id] || 0xffffff);
-    const k = LOOK[id];
+    const k = LOOK[lookId];
+    if (field) field.material.color.set(k.lawn || 0xffffff);
     scene.fog.color.set(k.fog);
+    [scene.fog.near, scene.fog.far] = k.haze || [130, 900];
+    air?.set(k);
     hemi.color.set(k.hemi[0]); hemi.groundColor.set(k.hemi[1]); hemi.intensity = k.hemi[2];
     sunLight.color.set(k.light[0]); sunLight.intensity = k.light[1]; sunLight.position.set(...k.light.slice(2));
     thin();
   }
   function thin() { world.wood.count = level >= 2 ? Math.floor(world.count / 2) : world.count; }
-  setStage('paddy');
+  let air = null;
+  setStage(FLIGHTS[0].stage, FLIGHTS[0].look);
 
   // 目標。刈りそろえた草地に、白い布の×印
   const target = new THREE.Group();
@@ -567,6 +593,73 @@ export function createScene(canvas, mobile) {
     smoke.instanceMatrix.needsUpdate = true;
   }
 
+  // 花びら・落ち葉・雨・雪。カメラのまわりの箱の中で、その高さの風に流して繰り返し使う。
+  // 気球は風と一緒に動くので、乗りきっている間はまっすぐ落ち、風が変わると斜めに流れて見える
+  air = (() => {
+    const KINDS = { // 数、落ちる速さ、幅、長さ、色、濃さ
+      petal: { n: 80, fall: 1.1, w: 0.34, h: 0.28, colors: [0xffc4d3, 0xffe0e8, 0xf7a9bf], flutter: 1 },
+      leaf: { n: 46, fall: 1.5, w: 0.5, h: 0.36, colors: [0xd9622b, 0xe5a035, 0xb8452a], flutter: 1 },
+      rain: { n: 420, fall: 30, w: 0.06, h: 2.4, colors: [0xeef4f8], alpha: 0.5 },
+      snow: { n: 400, fall: 1.7, w: 0.36, h: 0.36, colors: [0xffffff], alpha: 0.95, soft: true },
+    };
+    const MOST = 420, BOX = 64, R = randomizer(77);
+    const seat = Array.from({ length: MOST }, () => [R() * BOX, R() * BOX, R() * BOX, R() * 7, 0.7 + R() * 0.7]);
+    const flake = canvasTexture(32, (g, s) => { const f = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); f.addColorStop(0, '#fff'); f.addColorStop(0.45, 'rgba(255,255,255,.85)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.fillRect(0, 0, s, s); });
+    const make = (soft) => {
+      const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, map: soft ? flake : null }), MOST);
+      m.frustumCulled = m.visible = false; m.renderOrder = 3; scene.add(m); return m;
+    };
+    const flat = make(false), round = make(true);
+    // 空の高い所を流れる雲
+    const PUFF = 6, white = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: puffTex, transparent: true, depthWrite: false, fog: false, opacity: 0.95 }), 8 * PUFF);
+    white.frustumCulled = white.visible = false; scene.add(white);
+    let kind = null, clouds = 0;
+    const off = { x: 0, y: 0, z: 0 }, sky = { x: 0, z: 0 }, e = new THREE.Euler();
+    const wrap = (a, size) => ((a % size) + size) % size;
+    return {
+      set(look) {
+        kind = KINDS[look.air] || null; clouds = look.puffs || 0;
+        flat.visible = !!kind && !kind.soft; round.visible = !!kind?.soft; white.visible = clouds > 0;
+        if (!kind) return;
+        const m = kind.soft ? round : flat;
+        m.material.opacity = kind.alpha || 1;
+        for (let i = 0; i < MOST; i++) m.setColorAt(i, new THREE.Color(kind.colors[i % kind.colors.length]));
+        m.instanceColor.needsUpdate = true;
+      },
+      move(wind, high, dt, time) {
+        sky.x += high.x * dt; sky.z += high.z * dt;
+        if (clouds) {
+          pq.setFromEuler(e.set(0, -yaw, 0));
+          for (let i = 0; i < clouds; i++) {
+            const [a, b, c, d] = seat[i * 7], x = wrap(a * 12.5 + sky.x - camera.position.x, 1200) - 600, z = wrap(((i + 0.5) / clouds) * 1200 + c + sky.z - camera.position.z, 1200) - 600;
+            const size = smooth(hypot(x, z), 170, 300) * (1 - smooth(hypot(x, z), 520, 640)); // 近くと遠くの端では消える
+            for (let k = 0; k < PUFF; k++) {
+              const q = seat[i * PUFF + k];
+              pp.set(camera.position.x + x + (k - PUFF / 2 + 0.5) * 25, 150 + b * 0.5 + sin(k * 1.9 + d) * 6, camera.position.z + z + q[0] * 0.2);
+              ps.set((62 + q[1] * 0.4) * size, (30 + q[2] * 0.2) * size, 1);
+              white.setMatrixAt(i * PUFF + k, pm.compose(pp, pq, ps));
+            }
+          }
+          white.count = clouds * PUFF; white.instanceMatrix.needsUpdate = true;
+        }
+        if (!kind) return;
+        const m = kind.soft ? round : flat, n = level >= 2 ? kind.n >> 1 : kind.n;
+        off.x += wind.x * dt; off.y -= kind.fall * dt; off.z += wind.z * dt;
+        const cx = camera.position.x + sin(yaw) * 34, cy = camera.position.y, cz = camera.position.z - cos(yaw) * 34;
+        for (let i = 0; i < n; i++) {
+          const [a, b, c, d, size] = seat[i], f = kind.fall === 30 ? 0 : 1;
+          const x = wrap(a + off.x + f * sin(time * 0.9 + d) * 0.9 - cx, BOX) - BOX / 2, y = wrap(b + off.y * size - cy, BOX) - BOX / 2, z = wrap(c + off.z + f * cos(time * 0.7 + d) * 0.9 - cz, BOX) - BOX / 2;
+          pp.set(cx + x, cy + y, cz + z);
+          const near = pp.distanceTo(camera.position), k = pp.y < 0.3 || near < 9 ? 0 : size; // 目の前の大きな粒と、地面の下は出さない
+          pq.setFromEuler(kind.flutter ? e.set(time * 1.7 + d, d * 3, time * 1.1 + d) : e.set(0, -yaw, 0));
+          m.setMatrixAt(i, pm.compose(pp, pq, ps.set(kind.w * k, kind.h * k, k)));
+        }
+        m.count = n; m.instanceMatrix.needsUpdate = true;
+      },
+    };
+  })();
+  air.set(LOOK[FLIGHTS[0].look]);
+
   // カメラ
   let yaw = 0, pitch = 0, first = true, side = 0;
   const eye = new THREE.Vector3(), v = new THREE.Vector3();
@@ -629,6 +722,7 @@ export function createScene(canvas, mobile) {
         fire(guides[i], on, s.time + i, on ? 0.8 : 0);
       });
       follow(s.p, s.target, s.mode, s.dt);
+      air.move(s.here, s.high, s.still ? 0 : s.dt, s.time);
       // 手前に来て視界をふさぐ気球だけ透かす（消しはしない）
       guides.forEach((b) => {
         const gap = b.body.position.distanceTo(camera.position), near = gap < 52, m = b.cloth;

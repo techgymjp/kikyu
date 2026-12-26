@@ -1,0 +1,8 @@
+{
+  "appId": "jp.techgym.kikyu",
+  "appName": "Hot Air Balloon",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#f0b9a6"
+  }
+}

@@ -11,7 +11,7 @@ export const makeCourse = (index) => courseFrom(FLIGHTS[index % FLIGHTS.length])
 export function courseFrom(f) {
   const stage = STAGES[f.stage];
   const course = {
-    stage: f.stage, tops: stage.tops, river: stage.river || null,
+    stage: f.stage, look: f.look, tops: stage.tops, river: stage.river || null,
     winds: f.winds.map(vec),
     valley: f.valley ? { ...stage.valley, wind: vec(f.valley), lead: stage.lead } : null,
     shift: f.shift ? { at: f.shift.at, over: f.shift.over, after: f.shift.after.map(vec) } : null,
@@ -131,4 +131,14 @@ export function guideAt(course, i, time) {
     x += (b.x - a.x) * k; z += (b.z - a.z) * k;
   }
   return { x, y, z, size: Math.min(1, (half - Math.abs(u)) / 3) };
+}
+
+// 記録した操作 log（1きざみごとに焚いたかどうか）を、until きざみ目まで飛ばし直す。同じ操作なら同じ場所に来る
+export function replay(course, log, until, bagAt = -1) {
+  const f = newFlight(course);
+  for (let i = 0; i < until; i++) {
+    if (i === bagAt) dropBag(f);
+    stepFlight(f, log[i]);
+  }
+  return f;
 }

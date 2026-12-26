@@ -39,22 +39,22 @@ export const STAGES = {
   dusk: { tops: [28, 58] },                 // 夕暮れの草原。途中で一度だけ風が変わる
 };
 
-// 1回ごとの風。winds は下の層から順に。
+// 1回ごとの風。look は季節と天気（looks.js）。winds は下の層から順に。
 // target は [下から何番目の層, 乗る秒数] の組か、場所 {x, z} で決める。
 // valley は谷の中の風。
 // 夕暮れは、at 秒から over 秒かけて winds が after に変わる。
 export const FLIGHTS = [
-  { stage: 'paddy', winds: [{ dir: 32, speed: 3.2 }, { dir: -30, speed: 5.0 }], target: [[0, 44], [1, 25]] },
-  { stage: 'paddy', winds: [{ dir: -36, speed: 3.0 }, { dir: 26, speed: 5.2 }], target: [[0, 46], [1, 27]] },
-  { stage: 'river', winds: [{ dir: 38, speed: 2.8 }, { dir: -48, speed: 4.2 }, { dir: 12, speed: 6.0 }], target: [[0, 34], [1, 22], [2, 16]] },
-  { stage: 'river', winds: [{ dir: -30, speed: 3.0 }, { dir: 6, speed: 4.6 }, { dir: 50, speed: 5.4 }], target: [[0, 38], [1, 18], [2, 13]] },
-  { stage: 'valley', winds: [{ dir: 26, speed: 3.2 }, { dir: -34, speed: 4.4 }, { dir: 8, speed: 5.4 }], valley: { dir: 194, speed: 2.6 }, target: { x: 4, z: -205 } },
-  { stage: 'valley', winds: [{ dir: -30, speed: 3.0 }, { dir: 14, speed: 4.8 }, { dir: 44, speed: 5.2 }], valley: { dir: 160, speed: 3.0 }, target: { x: -6, z: -212 } },
-  { stage: 'desert', winds: [{ dir: 34, speed: 2.8 }, { dir: -40, speed: 3.8 }, { dir: 10, speed: 4.6 }, { dir: 52, speed: 5.0 }, { dir: -22, speed: 6.0 }], target: [[0, 26], [1, 14], [2, 14], [3, 7], [4, 8]] },
-  { stage: 'desert', winds: [{ dir: -42, speed: 2.6 }, { dir: 18, speed: 4.0 }, { dir: -56, speed: 4.4 }, { dir: 36, speed: 5.2 }, { dir: 0, speed: 6.2 }], target: [[0, 26], [1, 12], [2, 9], [3, 14], [4, 8]] },
-  { stage: 'dusk', winds: [{ dir: 30, speed: 3.0 }, { dir: -20, speed: 4.4 }, { dir: -46, speed: 5.4 }],
+  { stage: 'paddy', look: 'spring', winds: [{ dir: 32, speed: 3.2 }, { dir: -30, speed: 5.0 }], target: [[0, 44], [1, 25]] },
+  { stage: 'paddy', look: 'autumn', winds: [{ dir: -36, speed: 3.0 }, { dir: 26, speed: 5.2 }], target: [[0, 46], [1, 27]] },
+  { stage: 'river', look: 'summer', winds: [{ dir: 38, speed: 2.8 }, { dir: -48, speed: 4.2 }, { dir: 12, speed: 6.0 }], target: [[0, 34], [1, 22], [2, 16]] },
+  { stage: 'river', look: 'rain', winds: [{ dir: -30, speed: 3.0 }, { dir: 6, speed: 4.6 }, { dir: 50, speed: 5.4 }], target: [[0, 38], [1, 18], [2, 13]] },
+  { stage: 'valley', look: 'valley', winds: [{ dir: 26, speed: 3.2 }, { dir: -34, speed: 4.4 }, { dir: 8, speed: 5.4 }], valley: { dir: 194, speed: 2.6 }, target: { x: 4, z: -205 } },
+  { stage: 'valley', look: 'snow', winds: [{ dir: -30, speed: 3.0 }, { dir: 14, speed: 4.8 }, { dir: 44, speed: 5.2 }], valley: { dir: 160, speed: 3.0 }, target: { x: -6, z: -212 } },
+  { stage: 'desert', look: 'desert', winds: [{ dir: 34, speed: 2.8 }, { dir: -40, speed: 3.8 }, { dir: 10, speed: 4.6 }, { dir: 52, speed: 5.0 }, { dir: -22, speed: 6.0 }], target: [[0, 26], [1, 14], [2, 14], [3, 7], [4, 8]] },
+  { stage: 'desert', look: 'bloom', winds: [{ dir: -42, speed: 2.6 }, { dir: 18, speed: 4.0 }, { dir: -56, speed: 4.4 }, { dir: 36, speed: 5.2 }, { dir: 0, speed: 6.2 }], target: [[0, 26], [1, 12], [2, 9], [3, 14], [4, 8]] },
+  { stage: 'dusk', look: 'dusk', winds: [{ dir: 30, speed: 3.0 }, { dir: -20, speed: 4.4 }, { dir: -46, speed: 5.4 }],
     shift: { at: 38, over: 5, after: [{ dir: -34, speed: 3.0 }, { dir: 28, speed: 4.4 }, { dir: 50, speed: 5.4 }] }, target: [[0, 38], [1, 20], [2, 6]] },
-  { stage: 'dusk', winds: [{ dir: -38, speed: 3.2 }, { dir: 40, speed: 4.6 }, { dir: -8, speed: 5.8 }],
+  { stage: 'dusk', look: 'winter', winds: [{ dir: -38, speed: 3.2 }, { dir: 40, speed: 4.6 }, { dir: -8, speed: 5.8 }],
     shift: { at: 30, over: 5, after: [{ dir: 36, speed: 3.0 }, { dir: -30, speed: 4.8 }, { dir: -52, speed: 5.0 }] }, target: [[0, 26], [1, 24], [2, 10]] },
 ];
 export const SHIFT_NOTICE = 5; // ほかの気球の風は、自分よりこの秒数だけ先に変わる（前ぶれ）
@@ -71,6 +71,8 @@ export const GUIDES = [
 export const GUIDE_LOOP = 64; // 横切り終えたら、この秒数でまた初めから
 
 export const WATCH = { first: 7, normal: 3 }; // 飛び立つ前に、ほかの気球を見る時間
+
+export const REWIND = { back: 20, wait: 2.5, ask: 9 }; // 広告を見て戻る秒数、着陸から案内までの間、案内を出しておく時間
 
 export const RANKS = [
   { id: 'bull', within: 1 },

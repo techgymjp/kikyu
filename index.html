@@ -18,8 +18,11 @@
 <link rel="modulepreload" href="js/config.js">
 <link rel="modulepreload" href="js/sim.js">
 <link rel="modulepreload" href="js/scene.js">
+<link rel="modulepreload" href="js/daily.js">
+<link rel="modulepreload" href="js/radar.js">
 <link rel="modulepreload" href="js/track.js">
 <link rel="modulepreload" href="js/audio.js">
+<link rel="modulepreload" href="js/music.js">
 <link rel="modulepreload" href="js/i18n.js">
 </head>
 <body data-mode="title">
@@ -29,14 +32,15 @@
   <h1><span data-t="name">熱気球</span><small data-t="sub"></small></h1>
   <div class="buttons">
     <button id="start" class="main" disabled>読み込み中</button>
+    <button id="daily" data-t="daily" disabled></button>
     <button id="howOpen" data-t="how">遊び方</button>
     <select id="lang" data-label="language"></select>
   </div>
 </main>
 
 <div id="hud" hidden>
-  <div class="top"><button id="retry" class="round" data-label="again"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4v4h4"/></svg></button>
-    <p><span id="windNo"></span><span id="far"></span><span id="wind"><span id="windText"></span><i id="windBars"><i></i><i></i><i></i></i></span></p></div>
+  <div class="top"><p><span id="windNo"></span><span id="far"></span><span id="wind"><span id="windText"></span><i id="windBars"><i></i><i></i><i></i></i></span></p></div>
+  <canvas id="radar" width="208" height="208"></canvas>
   <p id="hint"></p>
   <button id="drop" hidden><svg viewBox="0 0 24 24"><path d="M9 7h6l-1.2 2.5c3 1.6 4.7 4.3 4.7 7 0 2.700-2 4.500-6.500 4.500S5.500 19.200 5.500 16.500c0-2.700 1.700-5.400 4.700-7zM10 7c-1-2 .5-3.500 2-4 1.500.5 3 2 2 4"/></svg><span data-t="throw"></span></button>
 </div>
@@ -51,6 +55,7 @@
   </div>
   <p id="note"></p>
   <p id="bagLine"></p>
+  <p id="dayLine" hidden></p>
   <button id="again" class="main" data-t="again"></button>
   <div class="row"><button id="next" data-t="next"></button><button id="share" data-t="share"></button></div>
   <div id="log"></div>

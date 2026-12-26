@@ -1,18 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FLIGHT, FLIGHTS, GUIDES, SHIFT_NOTICE } from '../js/config.js';
-import { makeCourse, newFlight, stepFlight, distanceToTarget, windAt, guideAt, guideHeight, rankOf, inRiver, dropBag, canDrop } from '../js/sim.js';
-
-// 各層で決めた秒数ただよってから離す操縦。flare なら地面の手前で一度焚く
-export function fly(course, secs, flare = true) {
-  const f = newFlight(course), heights = course.tops.length === 1 ? [22, 62] : [16, 43, 74];
-  while (!f.landed && f.tick < 60 * 300) {
-    let t = f.tick * FLIGHT.step, k = 0;
-    while (k < secs.length && t >= secs[k]) t -= secs[k++];
-    stepFlight(f, k < secs.length ? secs[k] > 0 && f.y + f.vy * 2.2 < heights[k] : flare && f.vy < -1.3 && f.y < 4.6 && f.y > 3);
-  }
-  return f;
-}
+import { fly, dailyFlight } from '../js/daily.js';
+import { courseFrom, makeCourse, newFlight, stepFlight, distanceToTarget, windAt, guideAt, guideHeight, rankOf, inRiver, dropBag, canDrop } from '../js/sim.js';
 
 test('焚いてから約1.5秒は上がらず、そのあと上がる', () => {
   const f = newFlight(makeCourse(0));
@@ -22,7 +12,7 @@ test('焚いてから約1.5秒は上がらず、そのあと上がる', () => {
 });
 
 test('同じ操作なら同じ場所に降りる', () => {
-  const a = fly(makeCourse(4), [10, 20, 5]), b = fly(makeCourse(4), [10, 20, 5]);
+  const a = fly(makeCourse(8), [10, 20, 5]), b = fly(makeCourse(8), [10, 20, 5]);
   assert.ok(a.landed);
   assert.deepEqual([a.x, a.z, a.tick], [b.x, b.z, b.tick]);
 });
@@ -42,9 +32,11 @@ FLIGHTS.forEach((spec, i) => {
       const f = fly(c, s), d = distanceToTarget(f);
       if (!f.wet && !f.bounces && d < best.d) best = { d, s, sec: f.tick * FLIGHT.step };
     };
-    const grid = (fn, r, k = 0, s = []) => (k === n ? fn(s) : r.forEach((v) => grid(fn, r, k + 1, [...s, v])));
-    grid(tryIt, n === 2 ? [2, 6, 10, 14, 18, 22, 26, 30, 34] : [0, 4, 8, 12, 16, 20, 24, 28]);
-    for (const step of [1.5, 0.5, 0.12]) { const o = best.s; grid((d) => tryIt(o.map((v, k) => v + d[k] * step)), [-3, -2, -1, 0, 1, 2, 3]); }
+    // 種を決めた手探りで、良い秒数の組を探す
+    let seed = 12345;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let k = 0; k < 900; k++) tryIt(Array.from({ length: n }, () => rnd() * (n > 3 ? 18 : 34)));
+    for (const w of [5, 2, 5, 2, 0.6, 2, 0.6]) for (let k = 0; k < 400 && best.d > 0.6; k++) tryIt(best.s.map((v) => Math.max(0, v + (rnd() - 0.5) * 2 * w)));
     console.log(`飛行${i + 1}`, best, c.target);
     assert.ok(best.d < 1);
     assert.ok(best.sec > 35 && best.sec < 110);
@@ -54,10 +46,10 @@ FLIGHTS.forEach((spec, i) => {
 });
 
 test('ほかの気球は、その高さの風どおりに流れる。風が変わるときは先に曲がる', () => {
-  for (const [n, times] of [[0, [0]], [4, [0, 20, 31.5, 36, 60]]]) {
+  for (const [n, times] of [[0, [0]], [8, [0, 20, 31.5, 36, 60]], [4, [0, 10, 25]], [6, [0, 30]]]) {
     const c = makeCourse(n), e = 1e-4;
     GUIDES.forEach((_, i) => times.forEach((t) => {
-      const p = guideAt(c, i, t), q = guideAt(c, i, t + e), w = windAt(c, guideHeight(c, i), t + SHIFT_NOTICE);
+      const p = guideAt(c, i, t), q = guideAt(c, i, t + e), w = windAt(c, guideHeight(c, i), t + SHIFT_NOTICE, i === 0 ? p.z : 0);
       assert.ok(Math.abs((q.x - p.x) / e - w.x) < 1e-2 && Math.abs((q.z - p.z) / e - w.z) < 1e-2, `${n} ${i} ${t}`);
     }));
   }
@@ -91,4 +83,23 @@ test('砂袋: 10m以上で1つだけ落とせ、狙えば中心1m以内に落ち
 test('結果の境目', () => {
   assert.deepEqual([1, 1.01, 5, 15, 30, 30.1].map((d) => rankOf(d)), ['bull', 'gold', 'gold', 'silver', 'ok', 'miss']);
   assert.equal(rankOf(0.5, true), 'river');
+});
+
+test('谷の中だけ風が逆になる', () => {
+  const c = makeCourse(4), z = c.target.z;
+  assert.ok(windAt(c, 10, 0, 0).z < 0 && windAt(c, 10, 0, z).z > 0 && windAt(c, 40, 0, z).z < 0);
+});
+
+test('今日の風: 1年分すべて、同じ日付なら同じで、×印へたどり着ける', () => {
+  const seen = {};
+  for (let i = 0; i < 366; i++) {
+    const key = new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10), a = dailyFlight(key);
+    assert.ok(a, key);
+    if (i < 20) assert.deepEqual(a, dailyFlight(key));
+    const f = fly(courseFrom(a.spec), a.secs);
+    assert.ok(distanceToTarget(f) < 0.2 && !f.wet, key);
+    seen[a.spec.stage] = (seen[a.spec.stage] || 0) + 1;
+  }
+  console.log('舞台の出方', seen);
+  assert.equal(Object.keys(seen).length, 5);
 });

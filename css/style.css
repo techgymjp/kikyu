@@ -27,9 +27,9 @@ h1 small:empty { display: none; }
 #lang { text-align: center; text-align-last: center; background: rgba(255, 248, 236, .8); font-weight: 500; }
 
 #hud { position: fixed; inset: 0; pointer-events: none; }
-.top { display: flex; align-items: center; gap: 12px; padding: calc(var(--top) + 14px) 74px 0 14px; direction: ltr; }
-.top button { pointer-events: auto; }
+.top { display: flex; align-items: center; gap: 12px; padding: calc(var(--top) + 14px) 74px 0 18px; direction: ltr; }
 .top p { display: flex; flex-wrap: wrap; column-gap: 12px; color: #fff; font-weight: 700; line-height: 1.3; text-shadow: 0 1px 5px rgba(42, 33, 64, .8); }
+#radar { position: absolute; left: 14px; top: calc(var(--top) + 66px); width: 104px; height: 104px; }
 #wind { flex-basis: 100%; display: flex; align-items: center; gap: 7px; font-size: 15px; }
 #windBars { display: flex; align-items: flex-end; gap: 3px; }
 #windBars i { width: 5px; height: 6px; border-radius: 2px; background: rgba(255, 255, 255, .35); box-shadow: 0 1px 3px rgba(42, 33, 64, .5); }
@@ -60,12 +60,14 @@ em.bull { color: var(--red); } em.gold { color: #a06a00; } em.silver { color: #5
 #track { display: block; width: 100%; height: 100%; }
 #photo { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; background: rgba(42, 33, 64, .8); cursor: pointer; }
 #trackBig { width: min(92vw, 74vh); height: auto; border-radius: 14px; }
-#rank { font-size: 23px; font-weight: 900; line-height: 1.3; }
+#rank { text-wrap: balance; font-size: 20px; font-weight: 900; line-height: 1.3; }
 .from { font-size: 14px; }
 #distance { white-space: nowrap; font-size: clamp(32px, 10.5vw, 44px); font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .sheet .main { width: 100%; margin-top: 12px; }
 #note { font-size: 15px; line-height: 1.4; }
-#log { display: flex; justify-content: center; gap: 4px; margin-top: 10px; direction: ltr; }
+#dayLine { text-wrap: balance; word-break: auto-phrase; margin-top: 10px; font-weight: 700; line-height: 1.4; }
+#share.main { grid-column: 1 / -1; background: var(--red); }
+#log { display: grid; grid-template-columns: repeat(5, 44px); justify-content: center; column-gap: 8px; row-gap: 0; margin-top: 10px; direction: ltr; }
 #log button { min-height: 44px; width: 44px; padding: 0; border-radius: 50%; background-color: #eee0c8; background-clip: padding-box; border: 5px solid transparent; font-size: 14px; }
 #log .ok.ok { background-color: #a9c08a; } #log .silver.silver { background-color: #b9c3d1; } #log .gold.gold { background-color: #f0bd3a; } #log .bull.bull { background-color: var(--red); color: #fff; }
 #log [aria-current] { box-shadow: inset 0 0 0 2px var(--ink); }

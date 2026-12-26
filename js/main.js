@@ -1,7 +1,9 @@
 import { FLIGHT, FLIGHTS, WATCH, SHIFT_NOTICE, RANKS, GAME_URL } from './config.js';
-import { makeCourse, newFlight, stepFlight, distanceToTarget, rankOf, guideAt, windAt, canDrop, dropBag } from './sim.js';
+import { dailyFlight, dateKey } from './daily.js';
+import { courseFrom, makeCourse, newFlight, stepFlight, distanceToTarget, rankOf, guideAt, windAt, canDrop, dropBag } from './sim.js';
 import { createScene } from './scene.js';
 import { drawTrack } from './track.js';
+import { drawRadar } from './radar.js';
 import * as sound from './audio.js';
 import { LANGS, t, setLang, getLang, detectLang, meters, speed } from './i18n.js';
 
@@ -12,6 +14,10 @@ const store = {
 };
 let best = {}; // 回ごとの一番良い結果（RANKS の何番目か）
 let bestBag = {};
+if (!store.get('v')) { // 6回だった頃の記録を、今の並びへ移す（夕暮れは5・6回目から9・10回目へ）
+  for (const k of ['best', 'bag']) { try { const o = JSON.parse(store.get(k)); if (o) store.set(k, JSON.stringify({ 0: o[0], 1: o[1], 2: o[2], 3: o[3], 8: o[4], 9: o[5] })); } catch {} }
+  store.set('v', '2');
+}
 try { best = JSON.parse(store.get('best')) || {}; bestBag = JSON.parse(store.get('bag')) || {}; } catch {}
 const pc = matchMedia('(hover: hover) and (pointer: fine)').matches;
 const mobile = !pc;
@@ -37,13 +43,17 @@ function paintResult() {
   picture = null;
   const big = $('trackBig');
   big.width = 1080; big.height = 1350;
-  drawTrack(big, { trail: flight.trail, course, bag: flight.bag }, [`${t(result.rank)}  ${meters(result.d)}`, `${t('name')}  #techgym`]);
+  drawTrack(big, { trail: flight.trail, course, bag: flight.bag }, [`${t(result.rank)}  ${meters(result.d)}`, `${t('name')}${day ? ` ${t('daily')} ${shortDate(day)}` : ''}  #techgym`]);
   // 押した瞬間にシェアできるよう、絵は先に用意しておく
   const mine = result;
   big.toBlob((b) => { if (b && result === mine) picture = new File([b], 'balloon.jpg', { type: 'image/jpeg' }); }, 'image/jpeg', 0.88);
   $('note').textContent = result.bounced ? t('bounced') : '';
   $('bagLine').innerHTML = `<span>${t('bag')}</span>` + (result.bag ? `<b>${meters(result.bag.d)}</b><em class="${result.bag.rank}">${t(result.bag.rank)}</em>` : `<span>${t('bagNone')}</span>`);
-  // 6回分の成績。丸の色が着陸、下の点が砂袋。押すとその回を飛べる
+  for (const id of ['again', 'next', 'log']) show(id, !day);
+  show('dayLine', !!day);
+  $('share').classList.toggle('main', !!day);
+  $('dayLine').textContent = day ? [`${t('daily')} ${shortDate(day)}`, result.streak > 1 && t('streak', { n: result.streak }), t('tomorrow')].filter(Boolean).join(' · ') : '';
+  // 10回分の成績。丸の色が着陸、下の点が砂袋。押すとその回を飛べる
   $('log').innerHTML = FLIGHTS.map((_, i) => `<button class="${RANKS[best[i]]?.id || ''}" ${i === windNo ? 'aria-current="true"' : ''} aria-label="${t('flight', { n: i + 1, m: FLIGHTS.length })}">${i + 1}<i class="${RANKS[bestBag[i]]?.id || ''}"></i></button>`).join('');
   [...$('log').children].forEach((b, i) => { b.onclick = () => { sound.unlock(); begin(i); }; });
   $('result').className = `sheet ${result.rank}`;
@@ -57,6 +67,7 @@ paintText();
 let mode = 'title'; // title → watch → fly → land
 let windNo = 0, course = makeCourse(0), flight = newFlight(course);
 let clock = 0, carry = 0, watchLeft = 0, teach = false, landTime = 0;
+let day = '';
 let picture = null; // シェアする航跡の絵
 let bounced = 0, bagSeen = 0; // bagSeen: 砂袋が落ちた時刻
 let novice = false; // まだ一度も成功していない人
@@ -79,9 +90,39 @@ function say(big, small, raw) {
   if ($('hint').textContent !== text) { $('hint').textContent = text; $('hint').classList.toggle('two', !!small); }
 }
 
-function begin(index = windNo) {
+const TIPS = { river: 'tipRiver', dusk: 'tipDusk', valley: 'tipValley', desert: 'tipDesert' };
+const shortDate = (key) => `${Number(key.slice(5, 7))}/${Number(key.slice(8))}`;
+
+// ---- 今日の風。全員同じ風を、1日に1回だけ
+const daily = () => { try { return JSON.parse(store.get('daily')) || {}; } catch { return {}; } };
+function openDaily() {
+  const key = dateKey(), old = daily();
+  if (old.date !== key) { begin(0, key); return; }
+  // もう飛んだ日は、その結果をもう一度見せる
+  begin(0, key);
+  Object.assign(flight, old.flight, { landed: true });
+  flight.trail = old.trail.map(([x, y, z]) => ({ x, y, z }));
+  prev = { x: flight.x, y: 0, z: flight.z };
+  result = old.result;
+  mode = 'land';
+  document.body.dataset.mode = 'land';
+  landTime = 1;
+  show('hud', false);
+  paintResult();
+}
+function keepDaily() {
+  const old = daily(), y = new Date(`${day}T12:00:00`);
+  y.setDate(y.getDate() - 1);
+  const { x, z, bag, wet, bounces } = flight, r = (v) => Math.round(v * 10) / 10;
+  result.streak = old.date === dateKey(y) ? (old.streak || 1) + 1 : 1;
+  store.set('daily', JSON.stringify({ date: day, streak: result.streak, result, flight: { x, y: 0, z, bag, wet, bounces }, trail: flight.trail.map((q) => [r(q.x), r(q.y), r(q.z)]) }));
+}
+
+// today は「今日の風」の日付。ふつうの飛行では空
+function begin(index = windNo, today = '') {
   windNo = index;
-  course = makeCourse(index);
+  day = today;
+  course = today ? courseFrom(dailyFlight(today).spec) : makeCourse(index);
   view.setStage(course.stage);
   sound.setStage(course.stage);
   picture = null;
@@ -97,8 +138,8 @@ function begin(index = windNo) {
   watchLeft = teach ? WATCH.first : WATCH.normal;
   clock = -watchLeft; // 0 で飛び立つ
   setMode('watch');
-  $('windNo').textContent = t('flight', { n: index + 1, m: FLIGHTS.length });
-  say('goal', 'watch');
+  $('windNo').textContent = day ? `${t('daily')} ${shortDate(day)}` : t('flight', { n: index + 1, m: FLIGHTS.length });
+  say('goal', TIPS[course.stage] || 'watch');
   view.cut();
   document.activeElement?.blur?.();
 }
@@ -121,15 +162,16 @@ function finish() {
   const shown = Math.round(d * 10) / 10;
   result = { d: shown, rank: rankOf(shown, flight.wet), bounced: flight.bounces > 0 && !flight.wet, bag: bagScore() };
   const good = RANKS.findIndex((r) => r.id === result.rank);
-  if (good >= 0 && !(best[windNo] <= good)) { best[windNo] = good; store.set('best', JSON.stringify(best)); }
+  if (!day && good >= 0 && !(best[windNo] <= good)) { best[windNo] = good; store.set('best', JSON.stringify(best)); }
   mode = 'land';
   document.body.dataset.mode = 'land';
   landTime = 0;
   held = false;
   const bagGood = RANKS.findIndex((r) => r.id === result.bag?.rank);
-  if (bagGood >= 0 && !(bestBag[windNo] <= bagGood)) { bestBag[windNo] = bagGood; store.set('bag', JSON.stringify(bestBag)); }
+  if (!day && bagGood >= 0 && !(bestBag[windNo] <= bagGood)) { bestBag[windNo] = bagGood; store.set('bag', JSON.stringify(bestBag)); }
   sound.setBurner(false);
   flight.wet ? sound.splash() : sound.land();
+  if (day) keepDaily();
   if (good >= 0 || bagGood >= 0) setTimeout(sound.chime, 350);
   if (good >= 0) store.set('landed', '1');
   show('hud', false);
@@ -179,7 +221,7 @@ function frame(now) {
     // 一度うまく降りるまでは、次にすることを言葉で出す
     const left = distanceToTarget(flight);
     const turn = course.shift ? clock - course.shift.at + SHIFT_NOTICE : -1; // 前ぶれから何秒たったか
-    const w = windAt(course, flight.y, clock);
+    const w = windAt(course, flight.y, clock, flight.z);
     sound.setAir(flight.y, flight.y > 0 ? Math.hypot(w.x - flight.vx, w.z - flight.vz) : 0);
     show('drop', !flight.bag);
     $('drop').disabled = !canDrop(flight);
@@ -195,7 +237,7 @@ function frame(now) {
     clock += dt;
     if (mode === 'land') {
       landTime += dt;
-      if (landTime > 1.3 && $('result').hidden) { show('result', true); if (pc) $('again').focus({ preventScroll: true }); }
+      if (landTime > 1.3 && $('result').hidden) { show('result', true); if (pc) $(day ? 'share' : 'again').focus({ preventScroll: true }); }
     }
   }
 
@@ -211,18 +253,19 @@ function frame(now) {
   view.draw({
     p, target: course.target, guides, mode, time: now / 1000, dt,
     burning: mode === 'title' ? (clock % 7) < 1.1 : held && mode === 'fly',
-    heat, bag: mode === 'title' ? null : flight.bag, wind: windAt(course, 8, clock), cheer: mode === 'land' && result?.rank === 'bull' && landTime < 8,
+    heat, bag: mode === 'title' ? null : flight.bag, wind: windAt(course, 8, clock, course.target.z), cheer: mode === 'land' && result?.rank === 'bull' && landTime < 8,
   });
   tips(guides);
   mark();
 }
 
-// 残りの距離と、いまの高さの風の強さを画面の上に出す。向きは出さない。×印の場所は、飛び立つ前だけ小さな▼で示す
+// 残りの距離と、いまの高さの風の強さを画面の上に出す。向きと×印の方角はレーダーで示す。×印の場所は、飛び立つ前だけ小さな▼で示す
 function mark() {
   if (mode !== 'watch' && mode !== 'fly') return;
   const text = t('toTarget', { d: meters(distanceToTarget(flight), 0) });
   if ($('far').textContent !== text) $('far').textContent = text;
-  const w = windAt(course, flight.y, clock), power = Math.hypot(w.x, w.z);
+  const w = windAt(course, flight.y, clock, flight.z), power = Math.hypot(w.x, w.z);
+  drawRadar($('radar'), { dx: course.target.x - flight.x, dz: course.target.z - flight.z, wind: w, yaw: view.yaw() });
   const now = `${t('windNow')} ${speed(power)}`;
   if ($('windText').textContent !== now) $('windText').textContent = now;
   $('windBars').dataset.level = power < 3.6 ? 1 : power < 5 ? 2 : 3;
@@ -234,11 +277,12 @@ function mark() {
 // 最初の1回だけ、低い気球と高い気球を順に指して流れを教える
 function tips(guides) {
   const on = mode === 'watch' && teach;
-  const i = watchLeft > WATCH.first / 2 ? 0 : 2;
-  const g = guides[i], at = on && view.project(g.x, g.y + 21, g.z);
-  show('tip', !!(on && at.ok));
-  if (!on || !at.ok) return;
-  const w = i === 0 ? course.low : course.high;
+  const low = watchLeft > WATCH.first / 2;
+  let at = null; // 画面に見えている気球を選んで指す
+  if (on) for (const i of low ? [1, 0] : [2, 3, 4]) { const g = guides[i]; at = view.project(g.x, g.y + 21, g.z); if (at.ok) break; }
+  show('tip', !!at?.ok);
+  if (!at?.ok) return;
+  const w = low ? course.winds[0] : course.winds.at(-1);
   $('tip').textContent = t(w.x > 0 ? 'flowR' : 'flowL');
   const half = $('tip').offsetWidth / 2 + 8;
   $('tip').style.transform = `translate(${Math.min(innerWidth - half, Math.max(half, at.x))}px, ${Math.max(150, at.y)}px) translate(-50%, -100%)`;
@@ -260,7 +304,7 @@ for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) addEventL
 addEventListener('keydown', (e) => {
   if (e.code === 'Space' && (mode === 'watch' || mode === 'fly')) { e.preventDefault(); sound.unlock(); press('key', true); }
   if (e.code === 'KeyD' && !e.repeat) drop();
-  if (e.code === 'KeyR' && mode !== 'title' && !e.repeat) begin();
+  if (e.code === 'KeyR' && mode !== 'title' && !day && !e.repeat) begin();
   if (e.code === 'Escape') { show('how', false); show('photo', false); }
 });
 addEventListener('keyup', (e) => {
@@ -280,7 +324,7 @@ click('start', () => ready && begin(0));
 click('howOpen', () => show('how', true));
 click('howClose', () => show('how', false));
 click('again', () => begin());
-click('retry', () => begin());
+click('daily', () => ready && openDaily());
 click('next', () => begin((windNo + 1) % FLIGHTS.length));
 click('home', () => { begin(0); flight = newFlight(course); result = null; setMode('title'); view.cut(); });
 const paintMute = () => { $('mute').classList.toggle('off', sound.isMuted()); $('mute').setAttribute('aria-pressed', String(!sound.isMuted())); };
@@ -293,7 +337,7 @@ click('mute', () => { sound.toggleMute(); paintMute(); });
 paintMute();
 
 click('share', async () => {
-  const text = `${t(result.rank === 'miss' || result.rank === 'river' ? 'postMiss' : 'post', { d: meters(result.d) })}${result.bag && !result.bag.wet ? ` ${t('bag')}: ${meters(result.bag.d)}` : ''} #techgym`.replace(/[\u2060\u2066\u2069]/g, '');
+  const text = `${day ? `${t('daily')} ${shortDate(day)}: ` : ''}${t(result.rank === 'miss' || result.rank === 'river' ? 'postMiss' : 'post', { d: meters(result.d) })}${result.bag && !result.bag.wet ? ` ${t('bag')}: ${meters(result.bag.d)}` : ''} #techgym`.replace(/[\u2060\u2066\u2069]/g, '');
   if (picture && navigator.canShare?.({ files: [picture] })) {
     try { await navigator.share({ text: `${text} ${GAME_URL}`, files: [picture] }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
@@ -310,9 +354,9 @@ setMode('title');
 requestAnimationFrame((n) => { last = n; frame(n); });
 sound.prepare().catch(() => {}).then(() => {
   ready = true;
-  $('start').disabled = false;
+  $('start').disabled = $('daily').disabled = false;
   $('start').textContent = t('start');
 });
 
 // 動作確認用
-window.__kikyu = { view, begin, skip(sec) { flight.tick += Math.round(sec / FLIGHT.step); clock += sec; }, get flight() { return flight; }, get mode() { return mode; }, press };
+window.__kikyu = { view, begin, dailyFlight, dateKey, skip(sec) { flight.tick += Math.round(sec / FLIGHT.step); clock += sec; }, get flight() { return flight; }, get mode() { return mode; }, press };

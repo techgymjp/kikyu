@@ -1,8 +1,10 @@
 // 空から見た航跡の絵。結果画面の小さな絵と、シェアする大きな絵の両方に使う。
 const TONES = {
-  paddy: { land: '#6f7f42', fields: ['#8fa650', '#7d9645', '#a3ac55', '#b5a555', '#738c42'], ink: '#fff' },
-  river: { land: '#7f9450', fields: ['#8fae5a', '#7f9f50', '#a8b660', '#b8b465', '#739449'], ink: '#fff' },
-  dusk: { land: '#b5934f', fields: ['#bf9c56', '#b08d4a', '#c7a660', '#a98a4c', '#b99a58'], ink: '#fff' },
+  paddy: { land: '#6f7f42', fields: ['#8fa650', '#7d9645', '#a3ac55', '#b5a555', '#738c42'] },
+  river: { land: '#7f9450', fields: ['#8fae5a', '#7f9f50', '#a8b660', '#b8b465', '#739449'] },
+  valley: { land: '#c0a07a', fields: ['#c8a981', '#bf9f77', '#d0b38c', '#b99a72', '#c4a57d'] },
+  desert: { land: '#d6b57e', fields: ['#dcbd88', '#d3b17a', '#e2c793', '#cfac74', '#d8b983'] },
+  dusk: { land: '#b5934f', fields: ['#bf9c56', '#b08d4a', '#c7a660', '#a98a4c', '#b99a58'] },
 };
 // 低い所は橙、高い所は青。どこで風を乗り換えたかが色で分かる
 export function heightColor(y) {
@@ -25,7 +27,7 @@ export function drawTrack(canvas, { trail, course, bag }, texts = null) {
   g.fillStyle = tone.land; g.fillRect(0, 0, w, h);
 
   const ax = (p) => (p - w / 2) / k + (x0 + x1) / 2, az = (p) => (p - H / 2) / k + (z0 + z1) / 2;
-  const gap = course.stage === 'dusk' ? 0 : 1.6;
+  const gap = course.stage === 'paddy' || course.stage === 'river' ? 1.6 : 0;
   for (let i = Math.floor(ax(0) / 34); i * 34 < ax(w); i++) for (let j = Math.floor(az(0) / 24); j * 24 < az(H); j++) {
     g.fillStyle = tone.fields[Math.abs((i * 7 + j * 13 + ((i * j) % 5)) % tone.fields.length)];
     g.fillRect(X(i * 34 + gap / 2), Z(j * 24 + gap / 2), (34 - gap) * k + 0.6, (24 - gap) * k + 0.6);
@@ -35,6 +37,15 @@ export function drawTrack(canvas, { trail, course, bag }, texts = null) {
     g.strokeStyle = color; g.lineWidth = half * 2 * k; g.beginPath();
     for (let p = -20; p <= w + 20; p += 6) g.lineTo(p, Z(r.z + r.wave * Math.sin(ax(p) / r.length)));
     g.stroke();
+  }
+  if (course.valley) for (const side of [-1, 1]) for (let i = 0; i < 26; i++) { // 谷をつくる岩
+    const x = side * (72 + ((i * 37) % 60)), z = course.valley.from + 8 - i * 10, q = (5 + ((i * 53) % 7)) * k;
+    g.fillStyle = 'rgba(80,50,40,.35)'; g.beginPath(); g.arc(X(x) + q * 0.3, Z(z) + q * 0.4, q, 0, 7); g.fill();
+    g.fillStyle = i % 2 ? '#e6cba6' : '#cf9c78'; g.beginPath(); g.arc(X(x), Z(z), q, 0, 7); g.fill();
+  }
+  if (course.stage === 'desert') for (const side of [-1, 1]) for (let i = 0; i < 60; i++) { // 町
+    const x = side * (54 + ((i * 41) % 90)), z = -((i * 67) % 330), q = (7 + ((i * 29) % 5)) * k;
+    g.fillStyle = 'rgba(90,60,40,.35)'; g.fillRect(X(x) + q * 0.2, Z(z) + q * 0.25, q, q); g.fillStyle = ['#f0dab4', '#dcb98a', '#e8cc9f'][i % 3]; g.fillRect(X(x), Z(z), q, q);
   }
   g.fillStyle = 'rgba(214,224,140,.75)'; g.beginPath(); g.arc(X(T.x), Z(T.z), 30 * k, 0, 7); g.fill();
   g.strokeStyle = '#fff'; g.lineWidth = Math.max(3 * k, unit * 1.6); g.lineCap = 'butt';

@@ -7,15 +7,18 @@ const vec = ({ dir, speed }) => {
 };
 const mix = (a, b, k) => ({ x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k });
 
-export function makeCourse(index) {
-  const f = FLIGHTS[index % FLIGHTS.length], stage = STAGES[f.stage];
+export const makeCourse = (index) => courseFrom(FLIGHTS[index % FLIGHTS.length]);
+export function courseFrom(f) {
+  const stage = STAGES[f.stage];
   const course = {
     stage: f.stage, tops: stage.tops, river: stage.river || null,
     winds: f.winds.map(vec),
+    valley: f.valley ? { ...stage.valley, wind: vec(f.valley), lead: stage.lead } : null,
     shift: f.shift ? { at: f.shift.at, over: f.shift.over, after: f.shift.after.map(vec) } : null,
     target: { x: 0, z: 0 },
   };
-  for (const [layer, sec] of f.target) {
+  if (!Array.isArray(f.target)) course.target = { ...f.target };
+  else for (const [layer, sec] of f.target) {
     const w = course.winds[layer];
     course.target.x += w.x * sec;
     course.target.z += w.z * sec;
@@ -35,9 +38,13 @@ function layered(winds, tops, y) {
 const turned = (s, t) => Math.min(1, Math.max(0, (t - s.at) / s.over));
 const turnedSum = (s, t) => (t <= s.at ? 0 : t < s.at + s.over ? (t - s.at) ** 2 / (2 * s.over) : t - s.at - s.over / 2);
 
-export function windAt(course, y, time = 0) {
-  const w = layered(course.winds, course.tops, y);
-  return course.shift ? mix(w, layered(course.shift.after, course.tops, y), turned(course.shift, time)) : w;
+const unit = (v) => Math.min(1, Math.max(0, v));
+export function windAt(course, y, time = 0, z = 0) {
+  let w = layered(course.winds, course.tops, y);
+  if (course.shift) w = mix(w, layered(course.shift.after, course.tops, y), turned(course.shift, time));
+  const v = course.valley;
+  if (v) w = mix(w, v.wind, unit((v.from - z) / v.over) * unit((v.top - y) / LAYER_BLEND + 0.5));
+  return w;
 }
 
 export function inRiver(course, x, z) {
@@ -64,7 +71,7 @@ export function dropBag(f) {
 function stepBag(f) {
   const b = f.bag, dt = FLIGHT.step;
   if (!b || b.down) return;
-  const w = windAt(f.course, b.y, f.tick * dt);
+  const w = windAt(f.course, b.y, f.tick * dt, b.z);
   b.vy -= (BAG.gravity + BAG.drag * b.vy) * dt;
   b.vx += ((w.x - b.vx) * dt) / BAG.windResponse;
   b.vz += ((w.z - b.vz) * dt) / BAG.windResponse;
@@ -95,7 +102,7 @@ export function stepFlight(f, burning) {
     else { f.vx = f.vy = f.vz = 0; f.landed = flown; return; }
   }
   f.top = Math.max(f.top, f.y);
-  const w = windAt(f.course, f.y, f.tick * dt);
+  const w = windAt(f.course, f.y, f.tick * dt, f.z);
   f.vx += ((w.x - f.vx) * dt) / FLIGHT.windResponse;
   f.vz += ((w.z - f.vz) * dt) / FLIGHT.windResponse;
   f.x += f.vx * dt;
@@ -107,7 +114,7 @@ export const distanceToTarget = (f, p = f) =>
 
 export const rankOf = (d, wet = false) => (wet ? 'river' : RANKS.find((r) => d <= r.within)?.id ?? 'miss');
 
-export const guideHeight = (course, i) => GUIDES[i].heights[course.tops.length - 1];
+export const guideHeight = (course, i) => GUIDES[i].heights[{ 1: 0, 2: 1, 4: 2 }[course.tops.length]];
 
 // ほかの気球の位置。その高さの風だけで決まる。time は飛び立ってからの秒（前は負）。
 // size は現れるとき・去るときの大きさ。
@@ -115,8 +122,9 @@ export function guideAt(course, i, time) {
   const g = GUIDES[i], y = guideHeight(course, i), half = GUIDE_LOOP / 2;
   const u = ((((g.at + half + time) % GUIDE_LOOP) + GUIDE_LOOP) % GUIDE_LOOP) - half;
   const now = time + SHIFT_NOTICE, born = now - u - half; // 前ぶれの分だけ先の風に乗る
-  const w = windAt(course, y, born);
-  let x = w.x * u, z = -g.ahead + w.z * u;
+  const inside = i === 0 && course.valley; // 一番低い1機は谷の中を飛び、逆の風を見せる
+  const w = inside ? inside.wind : windAt(course, y, born);
+  let x = w.x * u, z = -(inside ? inside.lead : g.ahead) + w.z * u;
   if (course.shift) {
     const s = course.shift, a = layered(course.winds, course.tops, y), b = layered(s.after, course.tops, y);
     const k = turnedSum(s, now) - turnedSum(s, born) - turned(s, born) * (now - born);

@@ -10,6 +10,12 @@ const LOOK = {
   river: { fog: 0xd9dcdc, land: 0x74804a, hemi: [0xdfeaff, 0x8a8260, 2.2], light: [0xfff0d2, 2.7, -0.7, 0.9, 0.45],
     sky: [[0, '#2f6bad'], [0.4, '#5f97cc'], [0.7, '#9fc1dc'], [0.88, '#d3dde0'], [1, '#e2dfd6']],
     clouds: ['255,255,255', '255,246,232'], sun: [-420, 420], hills: [0x8b9fb5, 0x66809a, 0x55714f] },
+  valley: { fog: 0xecd3bd, land: 0xb99b74, hemi: [0xdfe0f4, 0xb08a66, 2.1], light: [0xffdcb0, 2.7, -0.8, 0.7, 0.5],
+    sky: [[0, '#4a74ad'], [0.4, '#86a3c8'], [0.68, '#cdbfc6'], [0.85, '#efcdb4'], [1, '#f0d8be']],
+    clouds: ['250,232,226', '255,226,200'], sun: [-380, 260], hills: [0xb99a94, 0xa9877a, 0xa88a68] },
+  desert: { fog: 0xecdcbc, land: 0xcfae78, hemi: [0xe6ecff, 0xc09a68, 2.1], light: [0xfff0cf, 2.8, -0.65, 0.95, 0.4],
+    sky: [[0, '#2f73b8'], [0.45, '#6ba3d2'], [0.75, '#b9cfd4'], [0.92, '#e8dcc0'], [1, '#ecdfc2']],
+    clouds: ['255,255,255', '255,248,230'], sun: [-420, 520], hills: [0xc9a886, 0xc09a70, 0xc4a06c] },
   dusk: { fog: 0xd99a78, land: 0x8a7440, hemi: [0xd6cbe6, 0xa87850, 2.5], light: [0xffa866, 2.9, -0.85, 0.5, 0.4],
     sky: [[0, '#27305f'], [0.35, '#54477f'], [0.6, '#99597f'], [0.78, '#dd7f62'], [0.92, '#f7ad5e'], [1, '#f0b07a']],
     clouds: ['214,150,170', '255,170,110'], sun: [-300, 120], hills: [0x7d5574, 0x5d4463, 0x4f4336] },
@@ -167,7 +173,7 @@ export function createScene(canvas, mobile) {
   const camera = new THREE.PerspectiveCamera(66, 1, 1, 2600);
   const hemi = new THREE.HemisphereLight(), sunLight = new THREE.DirectionalLight();
   scene.add(hemi, sunLight);
-  const rnd = randomizer(20261226);
+  let rnd = randomizer(20261226);
   const speck = (g, s, n, a) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${rnd() > 0.5 ? '255,250,210' : '20,35,10'},${rnd() * a})`; g.fillRect(rnd() * s, rnd() * s, 1 + rnd() * 3, 1 + rnd() * 3); } };
 
   // 草や石の地面に使う、ざらつきだけの模様
@@ -179,8 +185,8 @@ export function createScene(canvas, mobile) {
   grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
   grain.anisotropy = mobile ? 2 : 8;
 
-  // 舞台は、初めて使うときに一度だけ作る
   function buildWorld(id) {
+  rnd = randomizer(20261226 + id.charCodeAt(0) * 977); // 何度作り直しても同じ景色にする
   const look = LOOK[id], river = STAGES[id].river;
   const bank = (x) => river.z + river.wave * sin(x / river.length); // 川の真ん中
   const near = new THREE.Group();
@@ -255,7 +261,15 @@ export function createScene(canvas, mobile) {
   const trees = [], houses = [];
   const greens = [0x7f9a45, 0x748f40, 0x8ea24b, 0xa89a4c, 0x688340, 0x98a552, 0xb3a558];
   const W = 34, D = 24;
-  if (id === 'dusk') { // 草原。穂の色むらがゆるやかに続く
+  if (id === 'valley' || id === 'desert') { // 乾いた土。ゆるい色むら
+    const [c1, c2, c3] = (id === 'valley' ? [0xc4a47c, 0xd6b892, 0xa8906a] : [0xd8b67e, 0xe6c994, 0xc49f68]).map((c) => new THREE.Color(c)), cell = 20;
+    const tone = (x, z) => c1.clone().lerp(c2, 0.5 + 0.5 * sin(x / 41 + 2 * sin(z / 53))).lerp(c3, (0.5 + 0.5 * sin(z / 31 + x / 71)) * 0.55);
+    for (let ix = -22; ix < 22; ix++) for (let iz = -32; iz < 8; iz++) for (const [a1, b1] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) {
+      const x = (ix + a1) * cell, z = (iz + b1) * cell, q = tone(x, z);
+      rough.pos.push(x, 0, z); rough.nor.push(0, 1, 0); rough.col.push(q.r, q.g, q.b); rough.uv.push(x / 16, z / 16);
+    }
+    for (let i = 0; i < (id === 'valley' ? 26 : 60); i++) trees.push([(rnd() > 0.5 ? 1 : -1) * (52 + rnd() * 260), 70 - rnd() * 560, 0.5 + rnd() * 0.7]);
+  } else if (id === 'dusk') { // 草原。穂の色むらがゆるやかに続く
     const n = 44, a = new THREE.Color(0xa3924a), b = new THREE.Color(0xd1b266), c = new THREE.Color(0x76854a), cell = 20;
     const tone = (x, z) => { const k = 0.5 + 0.5 * sin(x / 47 + 2 * sin(z / 61)), m = 0.5 + 0.5 * sin(z / 39 + x / 83); return a.clone().lerp(b, k).lerp(c, m * 0.6); };
     for (let ix = -n / 2; ix < n / 2; ix++) for (let iz = -32; iz < 8; iz++) { // 角ごとに色を変え、ます目が見えないようにする
@@ -313,6 +327,44 @@ export function createScene(canvas, mobile) {
   if (rough.pos.length) near.add(new THREE.Mesh(rough.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, map: grain })));
   near.add(new THREE.Mesh(dirt.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true })));
 
+  if (id === 'valley') { // きのこのような奇岩。両側に高く並んで谷をつくる
+    const rocks = new Baker(), bands = [0xd9b48c, 0xe8cfae, 0xc98f6c, 0xe3c29a, 0xb98262].map((c) => new THREE.Color(c));
+    const rock = (x, z, h, w) => {
+      const lean = rnd() * 6, pts = [];
+      for (let i = 0; i <= 8; i++) { const k = i / 8; pts.push(new THREE.Vector2(max(0.01, w * (1 - 0.78 * k ** 0.8) * (1 + 0.1 * sin(k * 9 + lean))), h * k)); }
+      const g = new THREE.LatheGeometry(pts, 9), q = g.attributes.position;
+      for (let i = 0; i < q.count; i++) { const a = atan2(q.getZ(i), q.getX(i)), m = 1 + 0.16 * sin(a * 3 + lean) + 0.09 * sin(a * 5 + q.getY(i) * 0.6); q.setX(i, q.getX(i) * m); q.setZ(i, q.getZ(i) * m); }
+      g.computeVertexNormals();
+      rocks.add(g, (v, i) => { const y = (v.attributes.position.getY(i) + v.attributes.position.getY(i + 1) + v.attributes.position.getY(i + 2)) / 3; return bands[Math.floor(y / 3.1 + lean) % 5]; }, at(x, -0.2, z));
+      if (rnd() < 0.55 && w < 8) rocks.add(new THREE.ConeGeometry(w * 0.52, w * 0.75, 8), 0x6b5a50, at(x, h + w * 0.18, z, lean)); // 黒い帽子岩
+    };
+    for (const side of [-1, 1]) for (let z = -118; z > -380; z -= 11) {
+      rock(side * (92 + rnd() * 14), z + rnd() * 6, 24 + rnd() * 14, 12 + rnd() * 5);
+      rock(side * (74 + rnd() * 12), z + rnd() * 9, 12 + rnd() * 14, 4 + rnd() * 3);
+      if (rnd() < 0.7) rock(side * (125 + rnd() * 90), z, 18 + rnd() * 26, 9 + rnd() * 8);
+      if (rnd() < 0.35) rock(side * (56 + rnd() * 10), z, 7 + rnd() * 8, 2.6 + rnd() * 1.6);
+    }
+    for (let i = 0; i < 24; i++) rock((rnd() > 0.5 ? 1 : -1) * (60 + rnd() * 240), 40 - rnd() * 140, 6 + rnd() * 14, 3 + rnd() * 4);
+    near.add(new THREE.Mesh(rocks.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true })));
+  }
+  if (id === 'desert') { // 日干しれんがの町。丸屋根と塔が混じる
+    const walls = new Baker(), mud = [0xe2c296, 0xd6b083, 0xecd3ab, 0xcfa577];
+    const house = (x, z) => {
+      const w = 7 + rnd() * 7, d = 7 + rnd() * 6, h = 4 + rnd() * 5, c = mud[Math.floor(rnd() * 4)];
+      walls.add(new THREE.BoxGeometry(w, h, d), c, at(x, h / 2, z));
+      walls.add(new THREE.BoxGeometry(w + 0.5, 0.7, d + 0.5), 0xf0dcb8, at(x, h, z)); // 屋上の手すり
+      walls.add(new THREE.BoxGeometry(w - 0.8, 0.1, d - 0.8), 0xc9a676, at(x, h + 0.37, z));
+      for (let k = -1; k <= 1; k++) walls.add(new THREE.BoxGeometry(1, 1.5, d + 0.1), 0x6e4f3a, at(x + k * w * 0.28, h * 0.55, z));
+      const q = rnd();
+      if (q < 0.16) walls.add(new THREE.SphereGeometry(w * 0.33, 14, 7, 0, PI * 2, 0, PI / 2), 0x5f9c9a, at(x, h + 0.3, z));
+      else if (q < 0.34) walls.add(new THREE.BoxGeometry(w * 0.5, 3, d * 0.5), c, at(x + w * 0.2, h + 1.6, z));
+      else if (q < 0.39) { walls.add(new THREE.CylinderGeometry(1.3, 1.7, 20, 10), 0xe9cda0, at(x, 10, z)); walls.add(new THREE.ConeGeometry(1.8, 3.4, 10), 0x5f9c9a, at(x, 21.6, z)); }
+      else if (q < 0.55) walls.add(new THREE.BoxGeometry(3.4, 0.12, 3), [0xb8493a, 0x3f7f8f, 0xd99a3a][Math.floor(rnd() * 3)], at(x + w * 0.5 + 1.8, 2.8, z)); // 日よけの布
+    };
+    for (const side of [-1, 1]) for (let ix = 0; ix < 9; ix++) for (let z = 0; z > -330; z -= 16) if (rnd() < 0.62 - ix * 0.05) house(side * (56 + ix * 17 + rnd() * 5), z + rnd() * 5);
+    near.add(new THREE.Mesh(walls.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true })));
+  }
+
   // 瓦屋根の農家
   const town = new Baker();
   const roof = (w, d, h) => {
@@ -331,17 +383,23 @@ export function createScene(canvas, mobile) {
     put(new THREE.BoxGeometry(4.6, 2.5, 4.4), 0xd4c7b2, 7.6, 1.25, 1.2);
     put(roof(6, 5.8, 1.6), t, 7.6, 3.3, 1.2);
   }
-  near.add(new THREE.Mesh(town.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+  if (houses.length) near.add(new THREE.Mesh(town.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
 
   // 木。いくつかの葉のかたまりを重ね、下を暗くする
-  const leaf = new Baker();
-  for (const [x, y, z, s] of [[0, 3.2, 0, 2.3], [1.4, 2.5, 0.6, 1.6], [-1.3, 2.7, -0.5, 1.7], [0.2, 4.7, -0.3, 1.5]]) {
+  const leaf = new Baker(), palm = id === 'desert';
+  if (palm) { // なつめやし
+    for (let i = 0; i < 9; i++) for (let k = 0; k < 3; k++) {
+      const a = (i / 9) * PI * 2, d = 0.8 + k * 1.35, m = at(sin(a) * d, 8.3 + [0.35, 0.25, -0.55][k], cos(a) * d, a);
+      leaf.add(new THREE.BoxGeometry(0.75 - k * 0.2, 0.08, 1.5).rotateX([-0.25, 0.3, 0.8][k]), k ? 0xb9c08a : 0x98a56c, m);
+    }
+    leaf.add(new THREE.CylinderGeometry(0.2, 0.36, 8.3, 6), 0xd8b890, at(0, 4.1, 0));
+  } else for (const [x, y, z, s] of [[0, 3.2, 0, 2.3], [1.4, 2.5, 0.6, 1.6], [-1.3, 2.7, -0.5, 1.7], [0.2, 4.7, -0.3, 1.5]]) {
     const g = new THREE.IcosahedronGeometry(s, 1), p = g.attributes.position;
     for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), k = 1 + 0.13 * sin(X * 5 + Y * 7 + Z * 3); p.setXYZ(i, X * k, Y * k, Z * k); }
     g.computeVertexNormals();
     leaf.add(g, (q, i) => new THREE.Color(1, 1, 1).multiplyScalar(clamp(0.35 + q.attributes.position.getY(i) / 6.5, 0.4, 1.1)), at(x, y, z));
   }
-  leaf.add(new THREE.CylinderGeometry(0.22, 0.34, 2, 5), 0x6b5140, at(0, 0.9, 0));
+  if (!palm) leaf.add(new THREE.CylinderGeometry(0.22, 0.34, 2, 5), 0x6b5140, at(0, 0.9, 0));
   const wood = new THREE.InstancedMesh(leaf.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true }), trees.length);
   trees.forEach(([x, z, s], i) => {
     wood.setMatrixAt(i, at(x, 0, z, i * 2.1, s, s * (0.9 + (i % 5) * 0.09), s));
@@ -353,12 +411,16 @@ export function createScene(canvas, mobile) {
   scene.add(far, near);
   return { far, near, wood, count: trees.length };
   }
-  const worlds = {};
-  let world = null;
+  let world = null, worldId = '', field = null;
   function setStage(id) {
-    if (world) world.far.visible = world.near.visible = false;
-    world = worlds[id] ||= buildWorld(id);
+    if (id === worldId) return;
+    if (world) for (const g of [world.far, world.near]) { // スマホの記憶を使いすぎないよう、前の舞台は片付ける
+      g.traverse((o) => { o.geometry?.dispose(); if (o.material) { if (o.material.map && o.material.map !== grain) o.material.map.dispose(); o.material.dispose(); } });
+      scene.remove(g);
+    }
+    world = buildWorld(id); worldId = id;
     world.far.visible = world.near.visible = true;
+    if (field) field.material.color.set({ valley: 0xffe2b8, desert: 0xffe6b0 }[id] || 0xffffff);
     const k = LOOK[id];
     scene.fog.color.set(k.fog);
     hemi.color.set(k.hemi[0]); hemi.groundColor.set(k.hemi[1]); hemi.intensity = k.hemi[2];
@@ -376,7 +438,7 @@ export function createScene(canvas, mobile) {
     speck(g, s, 5000, 0.16);
   });
   lawn.anisotropy = 4;
-  const field = new THREE.Mesh(new THREE.CircleGeometry(30, 48).rotateX(-PI / 2), new THREE.MeshLambertMaterial({ map: lawn }));
+  field = new THREE.Mesh(new THREE.CircleGeometry(30, 48).rotateX(-PI / 2), new THREE.MeshLambertMaterial({ map: lawn }));
   field.position.y = 0.4;
   const cloth = new Baker();
   for (const [a, y] of [[PI / 4, 0.75], [-PI / 4, 0.8]]) {
@@ -548,6 +610,7 @@ export function createScene(canvas, mobile) {
 
   return {
     resize, setStage,
+    yaw: () => yaw,
     cut() { first = true; },
     // s: {p, target, guides, burning, heat, mode, cheer, time, dt}
     draw(s) {

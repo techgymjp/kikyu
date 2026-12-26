@@ -3,8 +3,7 @@ import * as THREE from '../vendor/three.slim.js';
 import { GUIDES } from './config.js';
 
 const COL = {
-  skyTop: 0x4d78b0, skyMid: 0xf0b9a6, skyLow: 0xffe3b3, fog: 0xf6cdb0,
-  land: 0x8a9c55, pad: 0xc3cf74,
+  fog: 0xe9cdb8, land: 0x6f7548,
 };
 const { sin, cos, PI, min, max, hypot, atan2 } = Math;
 const clamp = (v, a, b) => min(b, max(a, v));
@@ -57,23 +56,97 @@ function canvasTexture(size, draw) {
   return t;
 }
 
-const PROFILE = [[1.3, 4.4], [2.1, 5.4], [3.5, 7.4], [5, 9.8], [5.9, 12], [6.1, 13.6], [5.7, 15.3], [4.4, 17], [2.5, 18.1], [0, 18.5]]
-  .map(([r, y]) => new THREE.Vector2(r, y));
-
-function balloonGeometry(paint) {
-  const b = new Baker();
-  b.add(new THREE.LatheGeometry(PROFILE, 24), (g, i) => {
-    const u = (g.attributes.uv.getX(i) + g.attributes.uv.getX(i + 1) + g.attributes.uv.getX(i + 2)) / 3;
-    const y = (g.attributes.position.getY(i) + g.attributes.position.getY(i + 1) + g.attributes.position.getY(i + 2)) / 3;
-    return paint(Math.floor(u * 12), y);
+// 球皮の断面 [半径, 高さ]。本物と同じ、下がすぼまった涙の形
+const KNOTS = [[1.75, 4.9], [2.7, 6.2], [4.2, 8.5], [5.5, 11], [6.25, 13.3], [6.4, 15.2], [5.95, 17], [4.7, 18.6], [2.7, 19.6], [0, 19.95]];
+const GORES = 24; // 縦に縫い合わせた布の枚数
+function profile(n) {
+  const out = [], K = KNOTS.length - 1;
+  for (let i = 0; i <= n; i++) {
+    const f = (i / n) * K, k = min(K - 1, Math.floor(f)), t = f - k;
+    const q = (j, a) => KNOTS[clamp(j, 0, K)][a];
+    const sp = (a) => 0.5 * (2 * q(k, a) + (q(k + 1, a) - q(k - 1, a)) * t
+      + (2 * q(k - 1, a) - 5 * q(k, a) + 4 * q(k + 1, a) - q(k + 2, a)) * t * t
+      + (3 * q(k, a) - q(k - 1, a) - 3 * q(k + 1, a) + q(k + 2, a)) * t * t * t);
+    out.push(new THREE.Vector2(max(0, sp(0)), sp(1)));
+  }
+  return out;
+}
+function envelopeGeometry(rows, perGore) {
+  const g = new THREE.LatheGeometry(profile(rows), GORES * perGore), p = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) { // 縫い目がくぼみ、布が外へふくらむ
+    const k = 0.975 + 0.045 * Math.abs(sin(PI * uv.getX(i) * GORES));
+    p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+// 球皮の布。色分けの上に、縫い目・横の継ぎ目・しわ・下側のくすみを描く
+function fabric(size, paint, rnd) {
+  return canvasTexture(size, (g, s) => {
+    const w = s / GORES, H = 20;
+    for (let i = 0; i < GORES; i++) for (let j = 0; j < H; j++) {
+      g.fillStyle = paint(i, j / H);
+      g.fillRect(i * w, s - ((j + 1) * s) / H, w + 1, s / H + 1);
+      g.fillStyle = `rgba(${rnd() > 0.5 ? '255,255,255' : '40,10,30'},${rnd() * 0.05})`;
+      g.fillRect(i * w, s - ((j + 1) * s) / H, w + 1, s / H + 1);
+    }
+    g.fillStyle = 'rgba(30,10,30,.13)';
+    for (let j = 1; j < H; j++) g.fillRect(0, (j * s) / H, s, max(1, s / 700));
+    for (let i = 0; i < GORES; i++) {
+      const f = g.createLinearGradient(i * w, 0, (i + 1) * w, 0);
+      f.addColorStop(0, 'rgba(40,10,30,.34)'); f.addColorStop(0.16, 'rgba(40,10,30,.05)'); f.addColorStop(0.5, 'rgba(255,255,255,.07)');
+      f.addColorStop(0.84, 'rgba(40,10,30,.05)'); f.addColorStop(1, 'rgba(40,10,30,.34)');
+      g.fillStyle = f; g.fillRect(i * w, 0, w, s);
+      g.strokeStyle = 'rgba(40,10,30,.09)'; g.lineWidth = max(1, s / 900);
+      for (let y = 0; y < s; y += s / 46) { // 縫い目から寄るしわ
+        const y1 = y + rnd() * 8, l = w * (0.15 + rnd() * 0.25);
+        g.beginPath(); g.moveTo(i * w, y1); g.lineTo(i * w + l, y1 + 3); g.moveTo((i + 1) * w, y1); g.lineTo((i + 1) * w - l, y1 + 3); g.stroke();
+      }
+    }
+    const d = g.createLinearGradient(0, s * 0.68, 0, s);
+    d.addColorStop(0, 'rgba(40,15,25,0)'); d.addColorStop(1, 'rgba(40,15,25,.42)');
+    g.fillStyle = d; g.fillRect(0, 0, s, s);
+    g.fillStyle = 'rgba(30,10,30,.3)'; g.fillRect(0, s * 0.105, s, s / 300); // 頂上の排気弁のふち
   });
-  b.add(new THREE.BoxGeometry(1.9, 1.3, 1.9), 0x8a5a30, at(0, 0.65, 0));
-  b.add(new THREE.BoxGeometry(2.1, 0.22, 2.1), 0x5c3818, at(0, 1.35, 0));
-  b.add(new THREE.BoxGeometry(0.8, 0.35, 0.8), 0x555560, at(0, 3.1, 0));
-  for (const [x, z] of [[-0.85, -0.85], [0.85, -0.85], [-0.85, 0.85], [0.85, 0.85]]) {
-    b.add(new THREE.BoxGeometry(0.09, 3.3, 0.09), 0x4a3a30, at(x, 3, z));
+}
+// かごと金具。人も乗っている
+function rigGeometry(crew) {
+  const b = new Baker();
+  const rod = (x0, y0, z0, x1, y1, z1, w, color) => {
+    const a = new THREE.Vector3(x0, y0, z0), d = new THREE.Vector3(x1 - x0, y1 - y0, z1 - z0), len = d.length();
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    b.add(new THREE.BoxGeometry(w, len, w), color, new THREE.Matrix4().compose(a.addScaledVector(d, len / 2), q, new THREE.Vector3(1, 1, 1)));
+  };
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    rod(x * 0.8, 1.2, z * 0.8, x * 0.5, 2.95, z * 0.5, 0.09, 0x3d2c22); // かごの柱
+    for (const k of [0.55, 1, 1.45]) { // 球皮へ張ったワイヤー
+      const a = atan2(z, x) + (k - 1) * 0.8;
+      rod(x * 0.5, 2.95, z * 0.5, cos(a) * 1.72, 4.95, sin(a) * 1.72, 0.035, 0x4b4650);
+    }
+    rod(x * 0.5, 2.95, z * 0.5, -z * 0.5, 2.95, x * 0.5, 0.08, 0x8b8d94);
+  }
+  for (const x of [-0.24, 0.24]) { // 2連のバーナー
+    b.add(new THREE.CylinderGeometry(0.2, 0.16, 0.5, 10), 0xa9adb5, at(x, 3.1, 0));
+    b.add(new THREE.CylinderGeometry(0.21, 0.21, 0.08, 10), 0x3a3b42, at(x, 3.3, 0));
+  }
+  b.add(new THREE.CylinderGeometry(1.78, 1.45, 0.75, 24, 1, true), 0x4a2330, at(0, 4.6, 0)); // 燃えにくい布のすそ
+  for (const [x, z, c] of crew) {
+    b.add(new THREE.CylinderGeometry(0.2, 0.25, 0.75, 8), c, at(x, 1.35, z));
+    b.add(new THREE.SphereGeometry(0.17, 8, 6), 0xd9a47e, at(x, 1.9, z));
+    b.add(new THREE.SphereGeometry(0.185, 8, 4, 0, PI * 2, 0, PI / 2), 0x33251f, at(x, 1.93, z));
+    rod(x + 0.2, 1.6, z, 0.24, 2.6, 0, 0.08, c); // バーナーへ伸ばした腕
   }
   return b.geometry();
+}
+function basketGeometry() {
+  const b = new Baker();
+  const box = (w, h, y, c) => b.add(new THREE.BoxGeometry(w, h, w), c, at(0, y, 0));
+  box(1.7, 1.12, 0.6, 0xffffff); box(1.84, 0.16, 1.2, 0x6b4028); box(1.78, 0.14, 0.08, 0x4b2c1b);
+  const g = b.geometry(), uv = [];
+  const p = g.attributes.position, n = g.attributes.normal;
+  for (let i = 0; i < p.count; i++) uv.push((Math.abs(n.getX(i)) > 0.5 ? p.getZ(i) : p.getX(i)) / 0.85, p.getY(i) / 0.85);
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return g;
 }
 
 export function createScene(canvas, mobile) {
@@ -81,129 +154,210 @@ export function createScene(canvas, mobile) {
   const ratios = (mobile ? [1.5, 1.25, 1, 0.8] : [2, 1.5, 1.25, 1]).map((r) => min(r, window.devicePixelRatio || 1));
   let level = 0;
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(COL.fog, 160, 780);
+  scene.fog = new THREE.Fog(COL.fog, 130, 900);
   const camera = new THREE.PerspectiveCamera(66, 1, 1, 2600);
-  scene.add(new THREE.HemisphereLight(0xdfe6ff, 0xb08a60, 1.9));
-  const sunLight = new THREE.DirectionalLight(0xffdcae, 2.3);
+  scene.add(new THREE.HemisphereLight(0xd6defa, 0x9a7a58, 2.0));
+  const sunLight = new THREE.DirectionalLight(0xffd3a0, 2.7);
   sunLight.position.set(-0.8, 0.75, 0.55);
   scene.add(sunLight);
 
-  // 空
-  const sky = new THREE.SphereGeometry(2000, 24, 16);
-  {
-    const p = sky.attributes.position, c = [], top = new THREE.Color(COL.skyTop), mid = new THREE.Color(COL.skyMid), low = new THREE.Color(COL.skyLow);
-    for (let i = 0; i < p.count; i++) {
-      const h = p.getY(i) / 2000, k = new THREE.Color();
-      if (h < 0.2) k.copy(low).lerp(mid, clamp(h / 0.2, 0, 1)); else k.copy(mid).lerp(top, clamp((h - 0.2) / 0.5, 0, 1));
-      c.push(k.r, k.g, k.b);
-    }
-    sky.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-  }
+  // 空。朝焼けの色の移り変わりと、横にたなびく雲
+  const rnd = randomizer(20261226);
   const far = new THREE.Group();
   scene.add(far);
-  far.add(new THREE.Mesh(sky, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })));
+  const skyTex = canvasTexture(1024, (g, s) => {
+    const f = g.createLinearGradient(0, 0, 0, s / 2);
+    for (const [k, c] of [[0, '#3f679c'], [0.4, '#6f8fb8'], [0.66, '#b3aebb'], [0.82, '#e3b8a6'], [0.93, '#f3cda6'], [1, '#eccfb8']]) f.addColorStop(k, c);
+    g.fillStyle = f; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 90; i++) {
+      const cx = rnd() * s, cy = s * (0.2 + rnd() * 0.25), len = 40 + rnd() * 130, low = cy / (s / 2);
+      for (let k = 0; k < 14; k++) {
+        const x = cx + (rnd() - 0.5) * len, y = cy + (rnd() - 0.5) * 5, w = 14 + rnd() * 34;
+        for (const wrap of [-s, 0, s]) {
+          g.save(); g.translate(x + wrap, y); g.scale(1, 0.13);
+          const c = g.createRadialGradient(0, 0, 0, 0, 0, w), tint = low > 0.7 ? '255,214,184' : '244,222,222';
+          c.addColorStop(0, `rgba(${tint},.13)`); c.addColorStop(1, `rgba(${tint},0)`);
+          g.fillStyle = c; g.fillRect(-w, -w, w * 2, w * 2); g.restore();
+        }
+      }
+    }
+  });
+  far.add(new THREE.Mesh(new THREE.SphereGeometry(2000, 32, 20), new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false })));
 
-  const glow = canvasTexture(128, (g, s) => {
+  // 透明にすると端末によって色の点が出るため、黒地にして足し合わせる
+  const glow = canvasTexture(256, (g, s) => {
     const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-    r.addColorStop(0, '#fff'); r.addColorStop(0.16, '#fff6d8'); r.addColorStop(0.2, 'rgba(255,214,140,.55)'); r.addColorStop(1, 'rgba(255,190,120,0)');
+    for (const [k, c] of [[0, '#fff'], [0.05, '#fff6e0'], [0.075, '#8a6a42'], [0.14, '#54391f'], [0.35, '#24170c'], [0.7, '#0a0603'], [1, '#000']]) r.addColorStop(k, c);
     g.fillStyle = r; g.fillRect(0, 0, s, s);
   });
-  const sun = new THREE.Mesh(new THREE.PlaneGeometry(620, 620), new THREE.MeshBasicMaterial({ map: glow, transparent: true, depthWrite: false, fog: false }));
-  sun.position.set(-300, 190, -1500);
+  const sun = new THREE.Mesh(new THREE.PlaneGeometry(1300, 1300), new THREE.MeshBasicMaterial({ map: glow, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  sun.position.set(-330, 215, -1500);
   far.add(sun);
 
-  // 遠い山なみ。奥ほど空の色に近い
-  const rnd = randomizer(20261226);
-  const hills = new Baker();
-  for (const [radius, height, color] of [[1350, 190, 0xd9a9a8], [1150, 115, 0xb48f9c], [980, 60, 0x8f8a86]]) {
-    const n = 40, hs = Array.from({ length: n }, () => (0.35 + rnd() * 0.65) * height);
-    const v = [];
+  // 遠い山なみ。ふもとは朝もやに溶ける
+  const hillV = [], hillC = [], haze = new THREE.Color(COL.fog);
+  for (const [radius, height, color, seed] of [[1400, 210, 0xa58f9f, 1], [1200, 125, 0x7f7a86, 5], [1000, 62, 0x62694f, 9]]) {
+    const n = 150, top = new THREE.Color(color);
+    const ridge = (i) => {
+      const a = ((i % n) / n) * PI * 2; let h = 0.52;
+      for (const [k, w] of [[3, 0.2], [7, 0.15], [17, 0.09], [37, 0.05], [61, 0.025]]) h += sin(a * k + seed * k) * w;
+      return max(0.12, h) * height;
+    };
     const pt = (i, h) => { const a = (i / n) * PI * 2; return [sin(a) * radius, h, cos(a) * radius]; };
     for (let i = 0; i < n; i++) {
-      const a = hs[i], b = hs[(i + 1) % n];
-      v.push(...pt(i, -20), ...pt(i, a), ...pt(i + 1, b), ...pt(i, -20), ...pt(i + 1, b), ...pt(i + 1, -20));
+      const a = ridge(i), b = ridge(i + 1);
+      hillV.push(...pt(i, -4), ...pt(i, a), ...pt(i + 1, b), ...pt(i, -4), ...pt(i + 1, b), ...pt(i + 1, -4));
+      const l = haze, t0 = top.clone().lerp(haze, 0.25 - (0.2 * a) / height), t1 = top.clone().lerp(haze, 0.25 - (0.2 * b) / height);
+      for (const c of [l, t0, t1, l, t1, l]) hillC.push(c.r, c.g, c.b);
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(v.map(() => 0), 3));
-    hills.add(g, color);
   }
-  far.add(new THREE.Mesh(hills.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })));
+  const hills = new THREE.BufferGeometry();
+  hills.setAttribute('position', new THREE.Float32BufferAttribute(hillV, 3));
+  hills.setAttribute('color', new THREE.Float32BufferAttribute(hillC, 3));
+  far.add(new THREE.Mesh(hills, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })));
 
-  // 田んぼ
-  const rows = canvasTexture(64, (g, s) => {
-    g.fillStyle = '#fff'; g.fillRect(0, 0, s, s);
-    g.fillStyle = '#c4cf9c';
-    for (let x = 0; x < s; x += 16) g.fillRect(x + 6, 6, 8, s);
+  // 田んぼ。稲の条が近くでは見え、遠くでは面に溶ける
+  const speck = (g, s, n, a) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${rnd() > 0.5 ? '255,250,210' : '20,35,10'},${rnd() * a})`; g.fillRect(rnd() * s, rnd() * s, 1 + rnd() * 3, 1 + rnd() * 3); } };
+  const crop = canvasTexture(256, (g, s) => {
+    g.fillStyle = '#e9e9dc'; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 10; i++) for (let y = 0; y < s; y += 5) { // 稲の株
+      const x = (i + 0.5) * (s / 10);
+      g.fillStyle = `rgba(35,55,20,${0.16 + rnd() * 0.2})`; g.fillRect(x + 5 + rnd() * 3, y, 7, 5);
+      g.fillStyle = `rgba(255,255,220,${rnd() * 0.3})`; g.fillRect(x - 6 + rnd() * 6, y, 5, 4);
+    }
+    speck(g, s, 900, 0.12);
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 6, 6); // 稲のない面はこの白い角を使う
   });
-  rows.wrapS = rows.wrapT = THREE.RepeatWrapping;
-  rows.anisotropy = mobile ? 2 : 4;
-  const land = new Baker();
-  land.quad(-1500, -1500, 1500, 1500, -0.4, COL.land, 0);
+  crop.wrapS = crop.wrapT = THREE.RepeatWrapping;
+  crop.anisotropy = mobile ? 2 : 8;
+  const land = new Baker(), dirt = new Baker();
+  land.quad(-1500, -1500, 1500, 1500, -0.4, COL.land, 1 / 40);
   const trees = [], houses = [];
-  const greens = [0xa9c25a, 0x96b552, 0xbccb62, 0xd8c25c, 0x86a94f];
+  const greens = [0x7f9a45, 0x748f40, 0x8ea24b, 0xa89a4c, 0x688340, 0x98a552, 0xb3a558];
   const W = 34, D = 24;
+  for (let ix = -13; ix < 13; ix++) if (ix % 4 === 1 || ix % 4 === -3) dirt.quad(ix * W - 2.2, -640, ix * W + 2.2, 150, -0.1, 0x9b9189, 0);
+  for (let iz = -26; iz < 6; iz++) if (iz % 6 === 0) dirt.quad(-450, iz * D - 2, 450, iz * D + 2, -0.15, 0xa39a8c, 0);
+  const road = (n, i) => (i ? n % 4 === 1 || n % 4 === -3 : n % 6 === 0);
   for (let ix = -13; ix < 13; ix++) for (let iz = -26; iz < 6; iz++) {
     const x = ix * W, z = iz * D, r = rnd();
     const way = Math.abs(x + W / 2) > 75; // 的のまわりは開けておく
-    if (way && r < 0.05) { houses.push([x + W / 2, z + D / 2, rnd()]); for (let k = 0; k < 3; k++) trees.push([x + 4 + rnd() * 8, z + rnd() * D, 0.8 + rnd() * 0.6]); continue; }
-    if (way && r < 0.1) { for (let k = 0; k < 5; k++) trees.push([x + rnd() * W, z + rnd() * D, 0.8 + rnd()]); continue; }
-    const wet = r > 0.8; // 水を張った田は、朝焼けの空を映す
-    land.quad(x + 0.9, z + 0.9, x + W - 0.9, z + D - 0.9, 0, wet ? (r > 0.9 ? 0xf3c4ae : 0xc9b9c6) : greens[Math.floor(rnd() * greens.length)], wet ? 0 : 1 / 8);
+    if (way && r < 0.05) { houses.push([x + W / 2, z + D / 2, rnd()]); for (let k = 0; k < 4; k++) trees.push([x + 4 + rnd() * 7, z + 3 + rnd() * (D - 6), 0.7 + rnd() * 0.6]); continue; }
+    if (way && r < 0.1) { for (let k = 0; k < 7; k++) trees.push([x + 4 + rnd() * (W - 8), z + 3 + rnd() * (D - 6), 0.8 + rnd()]); continue; }
+    const x0 = x + (road(ix, 1) ? 3.4 : 0.8), x1 = x + W - (road(ix + 1, 1) ? 3.4 : 0.8);
+    const z0 = z + (road(iz, 0) ? 3 : 0.6), z1 = z + D - (road(iz + 1, 0) ? 3 : 0.6);
+    const wet = r > 0.88; // 水を張った田は、朝の空を映す
+    const c = new THREE.Color(wet ? (r > 0.94 ? 0xcdb9ae : 0xaeb0b8) : greens[Math.floor(rnd() * greens.length)]);
+    if (!wet) c.multiplyScalar(0.9 + rnd() * 0.25);
+    land.quad(x0, z0, x1, z1, 0, c, wet ? 0 : 1 / 8);
   }
-  scene.add(new THREE.Mesh(land.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, map: rows })));
+  const uv0 = land.uv; for (let i = 0; i < uv0.length; i += 2) if (!uv0[i] && !uv0[i + 1]) uv0[i] = uv0[i + 1] = 0.01;
+  scene.add(new THREE.Mesh(land.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, map: crop })));
+  scene.add(new THREE.Mesh(dirt.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true })));
 
+  // 瓦屋根の農家
   const town = new Baker();
-  const roof = new THREE.CylinderGeometry(0.1, 7.2, 4, 4, 1).rotateY(PI / 4);
+  const roof = (w, d, h) => {
+    const g = new THREE.CylinderGeometry(0.02, Math.SQRT1_2, 1, 4, 1).rotateY(PI / 4);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setX(i, p.getY(i) > 0 ? Math.sign(p.getX(i) || 1) * 0.24 : p.getX(i)); // 棟をのばす
+    g.scale(w, h, d); g.computeVertexNormals(); return g;
+  };
   for (const [x, z, r] of houses) {
-    town.add(new THREE.BoxGeometry(9, 4, 7), 0xf2e3cc, at(x, 2, z, r));
-    town.add(roof.clone(), r > 0.5 ? 0x5f6672 : 0x8d5a45, at(x, 6, z, r, 1.05, 1, 0.9));
+    const t = r > 0.6 ? 0x565c66 : r > 0.3 ? 0x474b55 : 0x7a5140, turn = r > 0.5 ? 0 : PI / 2;
+    const put = (g, c, dx, y, dz) => town.add(g, c, at(x + (turn ? dz : dx), y, z + (turn ? -dx : dz), turn));
+    put(new THREE.BoxGeometry(10, 3.2, 6.4), 0xe6dccb, 0, 1.6, 0);
+    put(new THREE.BoxGeometry(10.06, 1.1, 6.46), 0x6d5140, 0, 0.55, 0);
+    put(new THREE.BoxGeometry(6, 1.3, 6.5), 0x4a4d55, 0.5, 2, 0);
+    put(roof(12.4, 8.8, 2.9), t, 0, 4.6, 0);
+    put(new THREE.BoxGeometry(4.6, 2.5, 4.4), 0xd4c7b2, 7.6, 1.25, 1.2);
+    put(roof(6, 5.8, 1.6), t, 7.6, 3.3, 1.2);
   }
-  scene.add(new THREE.Mesh(town.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true })));
+  scene.add(new THREE.Mesh(town.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
 
-  const wood = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(3, 1), new THREE.MeshLambertMaterial({ color: 0xffffff }), trees.length);
+  // 木。いくつかの葉のかたまりを重ね、下を暗くする
+  const leaf = new Baker();
+  for (const [x, y, z, s] of [[0, 3.2, 0, 2.3], [1.4, 2.5, 0.6, 1.6], [-1.3, 2.7, -0.5, 1.7], [0.2, 4.7, -0.3, 1.5]]) {
+    const g = new THREE.IcosahedronGeometry(s, 1), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), k = 1 + 0.13 * sin(X * 5 + Y * 7 + Z * 3); p.setXYZ(i, X * k, Y * k, Z * k); }
+    g.computeVertexNormals();
+    leaf.add(g, (q, i) => new THREE.Color(1, 1, 1).multiplyScalar(clamp(0.35 + q.attributes.position.getY(i) / 6.5, 0.4, 1.1)), at(x, y, z));
+  }
+  leaf.add(new THREE.CylinderGeometry(0.22, 0.34, 2, 5), 0x6b5140, at(0, 0.9, 0));
+  const wood = new THREE.InstancedMesh(leaf.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true }), trees.length);
   trees.forEach(([x, z, s], i) => {
-    wood.setMatrixAt(i, at(x, 2.6 * s, z, i, s, s * 1.15, s));
-    wood.setColorAt(i, new THREE.Color([0x5c7f45, 0x6f8f4a, 0x4f7350][i % 3]));
+    wood.setMatrixAt(i, at(x, 0, z, i * 2.1, s, s * (0.9 + (i % 5) * 0.09), s));
+    wood.setColorAt(i, new THREE.Color([0x66793f, 0x56703c, 0x7a8344, 0x4c6540][i % 4]));
   });
   scene.add(wood);
 
-  // 的。刈った円の上に白い×、遠くからの目印に光の柱
+  // 目標。刈りそろえた草地に、白い布の×印
   const target = new THREE.Group();
-  const lay = (geo, color, y) => { const m = new THREE.Mesh(geo.rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color })); m.position.y = y; return m; };
-  const arm = () => new THREE.PlaneGeometry(2.6, 18);
-  const x1 = lay(arm(), 0xffffff, 0.75), x2 = lay(arm(), 0xffffff, 0.8);
-  x1.rotation.y = PI / 4; x2.rotation.y = -PI / 4;
-  const beamGeo = new THREE.CylinderGeometry(0.7, 0.7, 170, 12, 1, true);
-  {
-    const p = beamGeo.attributes.position, c = [];
-    for (let i = 0; i < p.count; i++) { const k = p.getY(i) < 0 ? 0.6 : 0; c.push(k, k * 0.95, k * 0.75); }
-    beamGeo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  const lawn = canvasTexture(256, (g, s) => {
+    g.fillStyle = '#a9b368'; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 12; i += 2) { g.fillStyle = 'rgba(70,95,35,.16)'; g.fillRect((i * s) / 12, 0, s / 12, s); } // 草刈りの跡
+    speck(g, s, 5000, 0.16);
+  });
+  lawn.anisotropy = 4;
+  const field = new THREE.Mesh(new THREE.CircleGeometry(30, 48).rotateX(-PI / 2), new THREE.MeshLambertMaterial({ map: lawn }));
+  field.position.y = 0.4;
+  const cloth = new Baker();
+  for (const [a, y] of [[PI / 4, 0.75], [-PI / 4, 0.8]]) {
+    cloth.add(new THREE.BoxGeometry(3.5, 0.02, 20.7), 0x55683a, at(0.25, y - 0.12, 0.25, a)); // 布の影
+    cloth.add(new THREE.BoxGeometry(3, 0.05, 20), 0xffffff, at(0, y, 0, a));
   }
-  const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-  beam.position.y = 85;
-  target.add(lay(new THREE.CircleGeometry(30, 40), COL.pad, 0.4), x1, x2, beam);
+  target.add(field, new THREE.Mesh(cloth.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true })));
   scene.add(target);
 
   // 気球
   const shadowTex = canvasTexture(64, (g, s) => {
     const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-    r.addColorStop(0, 'rgba(40,30,60,.75)'); r.addColorStop(0.7, 'rgba(40,30,60,.6)'); r.addColorStop(1, 'rgba(40,30,60,0)');
+    r.addColorStop(0, 'rgba(24,24,34,.75)'); r.addColorStop(0.7, 'rgba(24,24,34,.6)'); r.addColorStop(1, 'rgba(24,24,34,0)');
     g.fillStyle = r; g.fillRect(0, 0, s, s);
   });
+  const wicker = canvasTexture(64, (g, s) => {
+    g.fillStyle = '#6e4526'; g.fillRect(0, 0, s, s);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) {
+      const f = g.createLinearGradient(0, y * 8, 0, y * 8 + 8);
+      f.addColorStop(0, '#c89a62'); f.addColorStop(1, '#8a5a31');
+      g.fillStyle = f; g.fillRect(x * 16 + (y % 2) * 8, y * 8 + 1, 14, 6);
+    }
+  });
+  wicker.wrapS = wicker.wrapT = THREE.RepeatWrapping;
+  // 焚くと、口に近い下側ほど布ごしに明るく光る
+  const lit = canvasTexture(64, (g, s) => {
+    const f = g.createLinearGradient(0, 0, 0, s);
+    f.addColorStop(0, '#1c0a02'); f.addColorStop(0.5, '#6b2c08'); f.addColorStop(1, '#ffb04a');
+    g.fillStyle = f; g.fillRect(0, 0, s, s);
+  });
   const shadowGeo = new THREE.PlaneGeometry(14, 14).rotateX(-PI / 2);
-  const flameGeo = new THREE.ConeGeometry(0.55, 3.4, 8, 1, true).translate(0, 1.7, 0);
-  const flameMat = new THREE.MeshBasicMaterial({ color: 0xffb02e, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
-  function balloon(paint) {
-    const body = new THREE.Mesh(balloonGeometry(paint), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0xff7a1c, emissiveIntensity: 0 }));
+  const flameGeo = (() => {
+    const b = new Baker();
+    for (const x of [-0.24, 0.24]) for (const [w, h, hot] of [[0.34, 3.6, 0], [0.17, 2.3, 1]]) {
+      const g = new THREE.CylinderGeometry(0.03, w, h, 10, 4, true), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { const k = p.getY(i) / h + 0.5, m = 0.45 + 2.2 * k * (1 - k) + 0.1; p.setX(i, p.getX(i) * m); p.setZ(i, p.getZ(i) * m); }
+      b.add(g, (q, i) => { const y = q.attributes.position.getY(i) / h; return y < 0.12 ? (hot ? 0x9fc4ff : 0x3a5fd0) : y > 0.7 ? 0xc04a10 : hot ? 0xfff0c0 : 0xff9a2a; }, at(x, h / 2, 0));
+    }
+    return b.geometry();
+  })();
+  const flameMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const rigMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const basketMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: wicker });
+  const basketGeo = basketGeometry();
+  function balloon(paint, mine) {
+    const cloth = new THREE.MeshLambertMaterial({ map: fabric(mine ? 1024 : 512, paint, rnd), side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: lit, emissiveIntensity: 0 });
+    cloth.map.anisotropy = mine ? 4 : 2;
+    const body = new THREE.Group();
+    const skin = new THREE.Mesh(mine ? bigSkin : smallSkin, cloth);
     const flame = new THREE.Mesh(flameGeo, flameMat);
-    flame.position.y = 3.2; flame.visible = false;
-    body.add(flame);
+    flame.position.y = 3.3; flame.visible = false;
+    body.add(skin, new THREE.Mesh(mine ? myRig : guideRig, rigMat), new THREE.Mesh(basketGeo, basketMat), flame);
     const shadow = new THREE.Mesh(shadowGeo, new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
     shadow.renderOrder = 1;
     scene.add(body, shadow);
-    return { body, flame, shadow };
+    return { body, flame, shadow, cloth };
   }
+  const bigSkin = envelopeGeometry(30, 4), smallSkin = envelopeGeometry(18, 2);
+  const myRig = rigGeometry([[-0.35, 0.1, 0x2f4a6b], [0.3, -0.35, 0x8c3f34]]), guideRig = rigGeometry([[-0.2, 0, 0x4b5a4a]]);
   const place = (b, x, y, z, size = 1) => {
     b.body.position.set(x, y + 0.5, z);
     b.body.scale.setScalar(max(0.001, size));
@@ -211,21 +365,26 @@ export function createScene(canvas, mobile) {
     // 高いほど影は薄く広がる。地面に近づくと濃く締まるので、高さが分かる
     const k = clamp(y / 90, 0, 1);
     b.shadow.scale.setScalar(max(0.001, size * (0.9 + k * 0.9)));
-    b.shadow.material.opacity = 0.95 - k * 0.5;
+    b.shadow.material.opacity = 0.9 - k * 0.45;
   };
   const fire = (b, on, time, glowTo) => {
     b.flame.visible = on;
-    if (on) b.flame.scale.set(1, 0.85 + 0.25 * sin(time * 47) + 0.12 * sin(time * 83), 1);
-    const m = b.body.material;
-    m.emissiveIntensity += (glowTo - m.emissiveIntensity) * 0.08;
+    if (on) b.flame.scale.set(1, 0.9 + 0.2 * sin(time * 47) + 0.1 * sin(time * 83), 1);
+    b.cloth.emissiveIntensity += (glowTo - b.cloth.emissiveIntensity) * 0.08;
   };
 
-  const me = balloon((s) => (s % 2 ? 0xffc62e : 0xd9331f));
-  const calm = [[0x6f8fa3, 0xc9d3d3], [0x9a7f9e, 0xd8c7cf], [0x5f8f86, 0xc4d6c6], [0x7f83ad, 0xcdcbdd], [0xa88672, 0xe0cfbd]];
-  const guides = GUIDES.map((_, i) => balloon((s, y) => (y > 11 && y < 14.4 ? calm[i][1] : calm[i][0])));
+  const me = balloon((i, h) => (h > 0.9 ? '#b3261c' : i % 2 ? '#eeb02a' : '#c22d1f'), true);
+  const looks = [
+    (i, h) => (h > 0.42 && h < 0.62 ? '#d9dcd6' : '#54758a'),
+    (i, h) => (i % 6 < 3 ? '#8a6c8e' : '#d6c6cc'),
+    (i, h) => ((i + Math.floor(h * 20)) % 8 < 4 ? '#3f7a70' : '#c9d5c0'), // らせん
+    (i, h) => (h > 0.75 ? '#4a4f7d' : h > 0.3 ? '#7f86b0' : '#cbcbdc'),
+    (i, h) => (h > 0.35 && h < 0.7 && (i >> 1) % 2 ? '#e2d0b8' : '#94664e'),
+  ];
+  const guides = GUIDES.map((_, i) => balloon(looks[i], false));
 
   // カメラ
-  let yaw = 0, pitch = 0, first = true;
+  let yaw = 0, pitch = 0, first = true, side = 0;
   const eye = new THREE.Vector3(), v = new THREE.Vector3();
   function follow(p, tgt, mode, dt) {
     const dx = tgt.x - p.x, dz = tgt.z - p.z, d = hypot(dx, dz);
@@ -241,8 +400,11 @@ export function createScene(canvas, mobile) {
     }
     let dy = wantYaw - yaw; dy -= Math.round(dy / (2 * PI)) * 2 * PI;
     const k = first ? 1 : 1 - Math.exp(-dt * 1.4);
+    // 低いうちは少し横から見て、自分の気球が白い×印を隠さないようにする
+    const wantSide = mode === 'title' || mode === 'land' || d < 60 ? 0 : 6.8 * (1 - smooth(p.y, 12, 45));
+    side += (wantSide - side) * k;
     yaw += dy * k; pitch += (wantPitch - pitch) * k;
-    v.set(p.x - sin(yaw) * back, p.y + up, p.z + cos(yaw) * back);
+    v.set(p.x - sin(yaw) * back + cos(yaw) * side, p.y + up, p.z + cos(yaw) * back + sin(yaw) * side);
     if (first) eye.copy(v).sub(p);
     v.sub(p); // 気球からの相対位置だけをなめらかにする（気球が画面で遅れない）
     eye.lerp(v, k);
@@ -269,23 +431,27 @@ export function createScene(canvas, mobile) {
     draw(s) {
       target.position.set(s.target.x, 0, s.target.z);
       target.visible = s.mode !== 'title';
-      // 近づいたら光の柱を消し、×印を見やすくする
-      beam.material.opacity = smooth(hypot(s.p.x - s.target.x, s.p.z - s.target.z), 15, 90) * 0.8;
       place(me, s.p.x, s.p.y, s.p.z);
       me.body.rotation.z = clamp((s.lean?.x || 0) * -0.012, -0.06, 0.06);
-      fire(me, s.burning, s.time, s.heat ? 0.22 : 0);
+      fire(me, s.burning, s.time, s.heat ? 0.75 : 0);
       s.guides.forEach((g, i) => {
         place(guides[i], g.x, g.y, g.z, g.size);
         const on = s.cheer || (s.time + i * 2.3) % 9 < 0.9;
-        fire(guides[i], on, s.time + i, on ? 0.45 : 0);
+        fire(guides[i], on, s.time + i, on ? 0.8 : 0);
       });
       follow(s.p, s.target, s.mode, s.dt);
+      // 手前に来て視界をふさぐ気球だけ透かす（消しはしない）
+      guides.forEach((b) => {
+        const near = b.body.position.distanceTo(camera.position) < 52, m = b.cloth;
+        if (m.transparent !== near) { m.transparent = near; m.depthWrite = !near; m.needsUpdate = true; }
+        m.opacity = near ? 0.35 : 1;
+      });
       renderer.render(scene, camera);
     },
     // 画面上の位置（文字を添えるため）
     project(x, y, z) {
       v.set(x, y, z).project(camera);
-      return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight, ok: v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 };
+      return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight, front: v.z < 1, ok: v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 };
     },
     // 重い端末では細かさと木を減らす。手がかりの5機は必ず残す
     lighter() {

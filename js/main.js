@@ -39,7 +39,8 @@ paintText();
 // ---- 状態
 let mode = 'title'; // title → watch → fly → land
 let windNo = 0, course = makeCourse(0), flight = newFlight(course);
-let clock = 0, carry = 0, watchLeft = 0, teach = false, landTime = 0, helped = false;
+let clock = 0, carry = 0, watchLeft = 0, teach = false, landTime = 0;
+let novice = false; // まだ一度も成功していない人
 let held = false, prev = { x: 0, y: 0, z: 0 };
 const view = createScene($('view'), mobile);
 
@@ -52,19 +53,26 @@ function setMode(m) {
   show('result', false);
 }
 
+// 大きな1行と、必要なら小さな補足
+function say(big, small) {
+  const text = [big && t(big), small && t(small)].filter(Boolean).join('\n');
+  if ($('hint').textContent !== text) { $('hint').textContent = text; $('hint').classList.toggle('two', !!small); }
+}
+
 function begin(index = windNo) {
   windNo = index;
   course = makeCourse(index);
   flight = newFlight(course);
   prev = { x: 0, y: 0, z: 0 };
   clock = carry = 0;
-  held = helped = false;
+  held = false;
+  novice = !store.get('landed');
   result = null;
   teach = !store.get('taught');
   watchLeft = teach ? WATCH.first : WATCH.normal;
   setMode('watch');
   $('windNo').textContent = t('wind', { n: index + 1 });
-  $('hint').textContent = t('watch');
+  say('goal', 'watch');
   view.cut();
   document.activeElement?.blur?.();
 }
@@ -80,7 +88,7 @@ function finish() {
   held = false;
   sound.setBurner(false);
   sound.land();
-  if (result.rank !== 'miss') setTimeout(sound.chime, 350);
+  if (result.rank !== 'miss') { setTimeout(sound.chime, 350); store.set('landed', '1'); }
   show('hud', false);
   paintResult();
 }
@@ -109,7 +117,7 @@ function frame(now) {
       if (teach) store.set('taught', '1');
       teach = false;
       setMode('fly');
-      $('hint').textContent = t('hold');
+      say('hold');
       held = pressing.size > 0;
     }
   } else if (mode === 'fly') {
@@ -121,9 +129,11 @@ function frame(now) {
       clock += FLIGHT.step;
     }
     sound.setBurner(held);
-    if (!helped && flight.top > 8) { helped = true; $('hint').textContent = ''; }
-    const text = t('toTarget', { d: meters(distanceToTarget(flight), 0) });
-    if ($('far').textContent !== text) $('far').textContent = text;
+    // 一度うまく降りるまでは、次にすることを言葉で出す
+    const left = distanceToTarget(flight);
+    if (flight.top < 8) say('hold');
+    else if (novice) say(left < 75 ? 'drop' : 'steer');
+    else say();
     if (flight.landed) finish();
   } else {
     clock += dt;
@@ -148,6 +158,19 @@ function frame(now) {
     heat, cheer: mode === 'land' && result?.rank === 'bull' && landTime < 8,
   });
   tips(guides);
+  mark();
+}
+
+// 白い×印の真上に、残りの距離を書いた札を出す。画面の外なら端に寄せる
+function mark() {
+  const on = mode === 'watch' || mode === 'fly', d = distanceToTarget(flight);
+  const { x, z } = course.target, at = on && view.project(x, 3, z);
+  show('mark', !!(on && at.front && (d > 14 || flight.y > 25)));
+  if ($('mark').hidden) return;
+  const text = t('toTarget', { d: meters(d, 0) });
+  if ($('mark').textContent !== text) $('mark').textContent = text;
+  const half = $('mark').offsetWidth / 2 + 8;
+  $('mark').style.transform = `translate(${Math.min(innerWidth - half, Math.max(half, at.x))}px, ${Math.min(innerHeight - 120, Math.max(130, at.y - 10))}px) translate(-50%, -100%)`;
 }
 
 // 最初の1回だけ、低い気球と高い気球を順に指して流れを教える

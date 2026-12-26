@@ -66,19 +66,19 @@ test('ほかの気球は、その高さの風どおりに流れる。風が変�
 test('砂袋: 10m以上で1つだけ落とせ、狙えば中心1m以内に落ち、気球より先に着く', () => {
   const c = makeCourse(0);
   let best = { d: 1e9 };
-  const tryIt = (a, b) => { // 低い所で a 秒、高い所で b 秒。降りる途中の14mで落とす
+  const tryIt = (a, b, h) => { // 低い所で a 秒、高い所で b 秒。降りる途中の h m で落とす
     const f = newFlight(c);
     while (!f.landed) {
       const t = f.tick / 60;
       stepFlight(f, t < a ? f.y + f.vy * 2.2 < 22 : t < a + b ? f.y + f.vy * 2.2 < 62 : false);
-      if (t > a + b && f.y < 14) dropBag(f);
+      if (t > a + b && f.y < h) dropBag(f);
     }
     assert.ok(f.bag.down);
     const d = distanceToTarget(f, f.bag);
-    if (d < best.d) best = { d, a, b, landing: distanceToTarget(f) };
+    if (d < best.d) best = { d, a, b, h, landing: distanceToTarget(f) };
   };
-  for (let a = 14; a <= 32; a += 2) for (let b = 12; b <= 28; b += 2) tryIt(a, b);
-  for (const q of [0.5, 0.12]) { const { a, b } = best; for (let m = -4; m <= 4; m++) for (let n = -4; n <= 4; n++) tryIt(a + m * q, b + n * q); }
+  for (let a = 16; a <= 30; a += 2) for (let b = 14; b <= 24; b += 2) for (const h of [11, 16, 22, 30]) tryIt(a, b, h);
+  for (const q of [0.6, 0.2]) { const { a, b, h } = best; for (let m = -3; m <= 3; m++) for (let n = -3; n <= 3; n++) for (const k of [-3, -1, 0, 1, 3]) tryIt(a + m * q, b + n * q, Math.max(10.5, h + k * q * 2)); }
   console.log('砂袋の最良', best);
   assert.ok(best.d < 1);
   const f = newFlight(c); f.y = 9.9;

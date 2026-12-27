@@ -1,0 +1,77 @@
+Sıcak Hava Balonu: Rüzgârı Oku
+Direksiyon yok, sadece rüzgâr. Yüksekliğini değiştir ve beyaz X'e in.
+Direksiyon yok. Sadece rüzgâr var.
+
+Sıcak Hava Balonu, gerçek bir balon gibi çalışan sakin ve rahatlatıcı bir 3D uçuş oyunudur. Sağa ya da sola dönemezsin, ama rüzgâr her yükseklikte başka bir yöne eser. Yükselmek için brülörü yak, alçalmak için bırak ve beyaz X'in tam ortasına inene kadar bir rüzgârdan diğerine geç.
+
+Tek parmak yeterli. Karmaşık düğmeler yok, geri sayım yok. Manzaranın tadını çıkar, bir adım sonrasını düşün ve ne kadar yaklaşabildiğini gör.
+
+TEK PARMAKLA KOLAY KONTROL
+- Brülörü yakıp yükselmek için ekrana basılı tut
+- Yavaşça alçalmak için bırak
+- Balon yaklaşık 1,5 saniye sonra tepki verir, bu yüzden biraz önceden düşün
+
+RÜZGÂRI OKU
+- Diğer balonları izle: gittikleri yön, o yükseklikteki rüzgârı gösterir
+- Radarda X'in yerini ve seni taşıyan rüzgârı gör
+- Rüzgârın hızını bir bakışta öğren
+- Yüksekliğini anlamak için yerdeki gölgene bak
+
+10 UÇUŞ, 10 MANZARA
+1. Uçuşan kiraz çiçekleriyle ilkbaharda pirinç tarlaları
+2. Altın rengi tarlalar ve kızıl sonbahar yaprakları
+3. Yüksek yaz bulutlarının altında yemyeşil bir nehir kıyısı
+4. Aynı nehir, bu kez hafif yağmurda
+5. İlginç biçimli kayalarla dolu bir vadi
+6. Karla kaplı vadi
+7. Kubbeleri ve kuleleriyle bir çöl kasabası
+8. Yağmurdan sonra çiçek açan çöl
+9. Gün batımında çayırlar
+10. İlk yıldızların göründüğü bir kış akşamı
+
+HER YERİN RÜZGÂRI BAŞKA
+- Nehir kıyısında erken alçalırsan suya inersin
+- Vadinin içinde rüzgâr ters yöne eser
+- Çölün üstünde çabucak geçilen beş ince rüzgâr katmanı vardır
+- Alacakaranlıkta rüzgâr yolda bir kez değişir
+
+YUMUŞAK VE İSABETLİ İNİŞ
+Sonucun, X'in merkezine olan uzaklığa bağlıdır.
+- Tam isabet: en fazla 1 m
+- Altın: en fazla 5 m
+- Gümüş: en fazla 15 m
+- Başarılı iniş: en fazla 30 m
+Çok hızlı alçalırsan sepet zıplar. Yumuşak bir iniş için yere değmeden hemen önce brülörü bir kez yak.
+
+KUM TORBASINI BIRAK
+Her uçuşta bir kum torban olur. En az 10 m yükseklikten bırak ve X'i hedefle. Torba da rüzgârla sürüklenir, bu yüzden biraz erken bırak.
+
+GÜNÜN RÜZGÂRI
+Günde bir özel uçuş ve herkes için aynı rüzgâr. Tek hakkın var, o yüzden yüksekliklerini dikkatle seç ve üst üste uçtuğun gün sayısını artır. Oyunu yolda kapatırsan aynı noktadan devam edersin.
+
+UÇUŞ İZİNDEN ÖĞREN
+İndikten sonra rotanı yukarıdan görürsün. Aynı uçuşta rüzgâr hep aynıdır: şansla değil, beceriyle gelişirsin. En güzel inişlerini arkadaşlarınla paylaş.
+
+İPUÇLARI
+- Önce yüksel ve diğerlerinin nereye gittiğine bak
+- Bir rüzgârı ilerlemek, diğerini yönünü düzeltmek için kullan
+- X'in tam üstüne gelmeden alçalmaya başla
+- En alttaki rüzgârı sona sakla
+
+ŞUNLARI SEVİYORSAN TAM SANA GÖRE
+- Balonlar, gökyüzü, bulutlar ve huzurlu manzaralar
+- Basit uçuş oyunları ve uçuş simülatörü havası
+- Hassasiyet isteyen iniş oyunları
+- Savaşın olmadığı sakin, dinlendirici oyunlar
+- Kısa sürede, bulmaca çözer gibi plan yapmak
+- Tek elle oynanan gündelik oyunlar
+
+BİLMEKTE FAYDA VAR
+- Dikey ekran
+- Hafif müzik, rüzgâr ve brülör sesleri, kolayca kapatılır
+- 20 dil
+- Hesap açmak gerekmez
+- İnternetsiz oynanabilir (reklamlar için bağlantı gerekir)
+- Bazen bir reklam izleyip inişten 20 saniye öncesine dönebilirsin
+
+Bugün rüzgâr nereye esiyor? Brülörü yak ve keşfet.

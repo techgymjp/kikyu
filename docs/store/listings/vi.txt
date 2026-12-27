@@ -1,0 +1,77 @@
+Khinh Khí Cầu: Đọc Hướng Gió
+Không tay lái, chỉ có gió. Đổi độ cao, chọn luồng gió và đáp xuống dấu X trắng.
+Không có tay lái. Chỉ có gió.
+
+Khinh Khí Cầu là trò chơi bay 3D nhẹ nhàng, thư giãn và hoạt động như một khinh khí cầu thật. Bạn không thể rẽ trái hay rẽ phải, nhưng ở mỗi độ cao gió lại thổi theo một hướng khác nhau. Đốt lửa để bay lên, thả tay để hạ xuống, rồi chuyển từ luồng gió này sang luồng gió khác cho đến khi đáp đúng giữa dấu X trắng.
+
+Chỉ cần một ngón tay. Không có nút bấm phức tạp, cũng không có đồng hồ đếm ngược. Hãy ngắm cảnh, tính trước một bước và xem bạn có thể đáp gần đến đâu.
+
+ĐIỀU KHIỂN DỄ DÀNG BẰNG MỘT NGÓN TAY
+- Nhấn giữ màn hình để đốt lửa và bay lên
+- Thả tay để từ từ hạ xuống
+- Khí cầu phản ứng sau khoảng 1,5 giây, vì vậy hãy tính trước một chút
+
+ĐỌC HƯỚNG GIÓ
+- Quan sát các khí cầu khác: hướng trôi của chúng cho biết gió ở độ cao đó
+- Xem ra đa để biết dấu X ở đâu và gió đang đưa bạn đi hướng nào
+- Tốc độ gió luôn hiện rõ trên màn hình
+- Nhìn bóng của mình trên mặt đất để đoán độ cao
+
+10 CHUYẾN BAY, 10 PHONG CẢNH
+1. Ruộng lúa mùa xuân với cánh hoa anh đào bay
+2. Cánh đồng vàng và lá đỏ mùa thu
+3. Bờ sông xanh mướt dưới những đám mây mùa hè
+4. Vẫn dòng sông ấy trong cơn mưa nhẹ
+5. Thung lũng với những khối đá hình thù kỳ lạ
+6. Thung lũng phủ đầy tuyết
+7. Thị trấn sa mạc với mái vòm và tháp cao
+8. Sa mạc nở hoa sau cơn mưa
+9. Đồng cỏ lúc hoàng hôn
+10. Chiều đông với những ngôi sao đầu tiên
+
+MỖI NƠI CÓ MỘT KIỂU GIÓ RIÊNG
+- Ở bờ sông, hạ xuống quá sớm là rơi xuống nước
+- Bên trong thung lũng, gió thổi theo hướng ngược lại
+- Trên sa mạc có năm lớp gió mỏng, bay qua rất nhanh
+- Lúc hoàng hôn, gió đổi hướng một lần giữa đường
+
+ĐÁP NHẸ NHÀNG VÀ CHÍNH XÁC
+Kết quả tính theo khoảng cách đến tâm dấu X.
+- Trúng ngay tâm: trong vòng 1 m
+- Vàng: trong vòng 5 m
+- Bạc: trong vòng 15 m
+- Hạ cánh thành công: trong vòng 30 m
+Nếu hạ xuống quá nhanh, chiếc giỏ sẽ nảy lên. Hãy đốt lửa một lần ngay trước khi chạm đất để đáp thật êm.
+
+THẢ BAO CÁT
+Mỗi chuyến bay có một bao cát. Hãy thả từ độ cao 10 m trở lên và nhắm vào dấu X. Bao cát cũng trôi theo gió, nên hãy thả sớm hơn một chút.
+
+GIÓ HÔM NAY
+Mỗi ngày một chuyến bay đặc biệt, với cùng một luồng gió cho tất cả mọi người. Bạn chỉ có một lượt, vì vậy hãy chọn độ cao thật kỹ và giữ chuỗi ngày bay liên tiếp. Nếu đóng trò chơi giữa chừng, bạn sẽ bay tiếp từ đúng vị trí đó.
+
+HỌC TỪ ĐƯỜNG BAY CỦA MÌNH
+Sau khi đáp, bạn thấy toàn bộ đường bay nhìn từ trên cao. Cùng một chuyến bay luôn có cùng một luồng gió, nên bạn tiến bộ nhờ kỹ năng chứ không phải may mắn. Hãy chia sẻ những lần đáp đẹp nhất với bạn bè.
+
+MẸO CHƠI
+- Bay lên cao trước và xem các khí cầu khác trôi về đâu
+- Dùng một luồng gió để tiến tới và một luồng khác để chỉnh hướng
+- Bắt đầu hạ xuống trước khi đến ngay trên dấu X
+- Để dành luồng gió thấp nhất cho đoạn cuối
+
+DÀNH CHO BẠN NẾU BẠN THÍCH
+- Khinh khí cầu, bầu trời, mây và phong cảnh thiên nhiên
+- Trò chơi bay đơn giản, mang cảm giác mô phỏng bay
+- Trò chơi hạ cánh cần sự chính xác
+- Trò chơi yên bình, không có chiến đấu
+- Suy nghĩ như giải đố trong thời gian ngắn
+- Trò chơi giải trí chơi bằng một tay
+
+THÔNG TIN THÊM
+- Màn hình dọc
+- Nhạc êm dịu, tiếng gió và tiếng lửa, tắt âm dễ dàng
+- 20 ngôn ngữ
+- Không cần tạo tài khoản
+- Chơi được khi không có mạng (quảng cáo cần kết nối)
+- Đôi khi bạn có thể xem quảng cáo để quay lại 20 giây trước khi đáp
+
+Hôm nay gió thổi về đâu? Hãy đốt lửa và khám phá.

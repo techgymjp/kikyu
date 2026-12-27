@@ -18,14 +18,14 @@ button.plain { background: none; font-weight: 500; min-height: 44px; }
 .round svg { display: block; width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 #title { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center;
-  padding: calc(var(--top) + 9vh) 24px calc(var(--bottom) + 28px); pointer-events: none; }
+  padding: calc(var(--top) + max(9vh, 66px)) 24px calc(var(--bottom) + 28px); pointer-events: none; }
 #title button, #title select { pointer-events: auto; }
 h1 { text-align: center; color: #fff; font-size: clamp(38px, 12vw, 68px); line-height: 1.15; font-weight: 900; text-shadow: 0 2px 14px rgba(42, 33, 64, .45); text-wrap: balance; }
 h1 small { display: block; margin-top: 6px; font-size: .45em; font-weight: 700; }
 h1 small:empty { display: none; }
 .buttons { display: grid; gap: 12px; width: min(100%, 320px); }
 /* アプリでは下にバナーが入るので、ボタンを詰めて気球を見せる */
-.app .buttons { grid-template-columns: 1fr 1fr; } .app .buttons .main, .app #lang { grid-column: 1 / -1; } .app .buttons :not(.main) { padding-inline: 8px; line-height: 1.25; }
+.app .buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); } .app .buttons .main, .app #lang { grid-column: 1 / -1; } .app .buttons :not(.main) { padding-inline: 8px; line-height: 1.25; }
 #lang { text-align: center; text-align-last: center; background: rgba(255, 248, 236, .8); font-weight: 500; }
 
 #hud { position: fixed; inset: 0; pointer-events: none; }
@@ -55,6 +55,7 @@ em.bull { color: var(--red); } em.gold { color: #a06a00; } em.silver { color: #5
 #tip { position: fixed; left: 0; top: 0; max-width: 74vw; width: max-content; padding: 7px 14px; border-radius: 12px; background: var(--ink); color: #fff; font-weight: 700; line-height: 1.4; text-align: center; pointer-events: none; }
 
 .sheet { position: fixed; left: 50%; bottom: calc(var(--bottom) + 14px); transform: translateX(-50%); width: min(calc(100% - 28px), 400px);
+  max-height: calc(100% - var(--top) - var(--bottom) - 28px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
   padding: 18px 20px 8px; border-radius: 24px; background: var(--paper); text-align: center; animation: rise .35s ease-out; }
 @keyframes rise { from { transform: translate(-50%, 30px); opacity: 0; } }
 .score { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 12px; align-items: center; }
@@ -94,5 +95,12 @@ h3 + p, h3 + h3 + p { margin-top: -8px; }
 #table { list-style: none; padding: 0; border-top: 2px solid #ead7b6; }
 #table li { display: flex; justify-content: space-between; padding: 7px 2px; border-bottom: 2px solid #ead7b6; }
 #howClose { margin-top: 8px; }
-@media (max-height: 560px) { #distance { font-size: 34px; } h1 { font-size: 38px; } #title { padding-top: calc(var(--top) + 14px); } .buttons { grid-template-columns: 1fr 1fr; width: min(100%, 480px); } .buttons .main { grid-column: 1 / -1; } }
+@media (max-height: 560px) { #distance { font-size: 34px; } h1 { font-size: 38px; } .buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 480px); } .buttons .main, #lang { grid-column: 1 / -1; } .buttons :not(.main) { padding-inline: 8px; line-height: 1.25; } }
 @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
+/* 横向きのスマホ。結果は左に成績、右にボタンを並べ、一目で全部見えるようにする */
+@media (max-height: 560px) and (orientation: landscape) {
+  #title { padding-top: calc(var(--top) + 14px); }
+  #result { width: min(calc(100% - 28px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)), 680px); display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: center; padding: 10px 16px; bottom: calc(var(--bottom) + 8px); max-height: calc(100% - var(--top) - var(--bottom) - 16px); }
+  #result .main { margin-top: 0; min-height: 50px; } #result .row { margin-top: 10px; } #result .row .main { min-height: 50px; }
+  #log { margin-top: 6px; }
+}

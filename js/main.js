@@ -60,6 +60,7 @@ function paintResult() {
   $('log').innerHTML = FLIGHTS.map((_, i) => `<button class="${RANKS[best[i]]?.id || ''}" ${i === windNo ? 'aria-current="true"' : ''} aria-label="${t('flight', { n: i + 1, m: FLIGHTS.length })}">${i + 1}<i class="${RANKS[bestBag[i]]?.id || ''}"></i></button>`).join('');
   [...$('log').children].forEach((b, i) => { b.onclick = () => { sound.unlock(); afterAd(() => begin(i)); }; });
   $('result').className = `sheet ${result.rank}`;
+  $('result').scrollTop = 0;
 }
 $('lang').innerHTML = LANGS.map((l) => `<option value="${l.id}">${l.label}</option>`).join('');
 $('lang').onchange = (e) => { setLang(e.target.value); store.set('lang', getLang()); paintText(); };
@@ -106,7 +107,7 @@ const shortDate = (key) => `${Number(key.slice(5, 7))}/${Number(key.slice(8))}`;
 const daily = () => { try { return JSON.parse(store.get('daily')) || {}; } catch { return {}; } };
 function openDaily() {
   const key = dateKey(), old = daily();
-  if (old.date !== key) { afterAd(() => begin(0, key)); return; }
+  if (old.date !== key) { afterAd(() => { begin(0, key); resumeDaily(); }); return; }
   // もう飛んだ日は、その結果をもう一度見せる
   begin(0, key);
   Object.assign(flight, old.flight, { landed: true });
@@ -119,7 +120,26 @@ function openDaily() {
   show('hud', false);
   paintResult();
 }
+// 飛んでいる途中の操作を残しておき、ページを開き直しても最初からではなく続きから飛ぶ。
+// runs は「焚いていない・焚いている」を交互に数えたきざみの数
+function saveDaily() {
+  if (!day || redo || mode !== 'fly') return;
+  const runs = [0];
+  let on = false;
+  for (const h of log) { if (h !== on) { on = h; runs.push(0); } runs[runs.length - 1]++; }
+  store.set('dailyNow', JSON.stringify({ date: day, runs, bagAt }));
+}
+function resumeDaily() {
+  let now = null;
+  try { now = JSON.parse(store.get('dailyNow')); } catch {}
+  if (now?.date !== day || !Array.isArray(now.runs)) return;
+  const saved = now.runs.flatMap((n, i) => Array(n).fill(i % 2 === 1));
+  if (!saved.length) return;
+  bagAt = now.bagAt;
+  flyFrom(saved, saved.length);
+}
 function keepDaily() {
+  store.set('dailyNow', '');
   const old = daily(), y = new Date(`${day}T12:00:00`);
   y.setDate(y.getDate() - 1);
   const { x, z, bag, wet, bounces } = flight, r = (v) => Math.round(v * 10) / 10;
@@ -206,11 +226,14 @@ async function rewind() {
   show('rewind', false);
   if (!seen) return; // 最後まで見なければ、そのまま結果へ
   if (!day) { bestBag[windNo] = oldBag; store.set('bag', JSON.stringify(bestBag)); } // さっきの成績は取り消す
-  const until = Math.max(0, log.length - Math.round(REWIND.back / FLIGHT.step));
-  if (bagAt >= until) bagAt = -1;
-  flight = replay(course, log, until, bagAt);
-  log.length = until;
   redo = true;
+  flyFrom(log, Math.max(0, log.length - Math.round(REWIND.back / FLIGHT.step)));
+}
+// 記録した操作で until きざみ目まで飛ばし直し、そこから続ける
+function flyFrom(moves, until) {
+  if (bagAt >= until) bagAt = -1;
+  flight = replay(course, moves, until, bagAt);
+  log = moves.slice(0, until);
   result = null;
   picture = null;
   clock = until * FLIGHT.step;
@@ -280,6 +303,7 @@ function frame(now) {
       carry -= FLIGHT.step;
       prev = { x: flight.x, y: flight.y, z: flight.z };
       log.push(held);
+      if (log.length % 60 === 1) saveDaily();
       stepFlight(flight, held);
       clock += FLIGHT.step;
       if (flight.bounces > bounced) { bounced = flight.bounces; sound.thud(); }
@@ -393,7 +417,9 @@ const release = () => { pressing.clear(); held = false; sound.setBurner(false); 
 addEventListener('blur', release);
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('resize', view.resize);
+addEventListener('pagehide', saveDaily);
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden) saveDaily();
   release();
   sound.sleep(document.hidden || ads.isShowing());
   if (ads.native && document.hidden && !ads.isShowing()) pause();
@@ -407,7 +433,7 @@ click('howClose', closeHow);
 click('again', () => afterAd(() => begin()));
 click('daily', () => ready && openDaily());
 click('next', () => afterAd(() => begin((windNo + 1) % FLIGHTS.length)));
-const goHome = () => afterAd(() => { begin(0); flight = newFlight(course); result = null; setMode('title'); view.cut(); });
+const goHome = () => afterAd(() => { saveDaily(); begin(0); flight = newFlight(course); result = null; setMode('title'); view.cut(); });
 click('home', goHome);
 click('pauseHome', goHome);
 click('resume', resume);
